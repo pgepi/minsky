@@ -1,0 +1,42 @@
+diff --git a/README.md b/README.md
+index 08f8d9bc..338db110 100644
+--- a/README.md
++++ b/README.md
+@@ -56,6 +56,37 @@
+ 
+ ---
+ 
++## 🏛️ This fork: Minsky (PGE-PI)
++
++This checkout is **Minsky**, a private, white-label deployment of prompts.chat for the internal use
++of PGE-PI (Procuradoria Geral do Estado do Piauí) at `minsky.pge.pi.gov.br`. It is not the public
++prompts.chat site.
++
++**What's different from upstream:**
++- Every route requires login (OIDC via the PGE-PI identity provider) — there is no public/anonymous
++  browsing, and self-registration is disabled.
++- Custom branding (name, colors, logo, icon, favicon) via `docker-compose.yaml` env vars — see
++  `PCHAT_*` in [DOCKER.md](DOCKER.md), plus two additions not in upstream:
++  - `PCHAT_ICON` / `PCHAT_ICON_DARK` — the small mark shown next to the app name in the header,
++    separate from `PCHAT_LOGO` (the standalone wordmark used on the login screen).
++  - `PCHAT_APP_STORE_URL` / `PCHAT_CHROME_EXTENSION_URL` — override the App Store / browser-extension
++    links shown in the header (upstream hardcodes prompts.chat's own listings).
++- `PROMPTS_API_KEY` header support on `GET /prompts.json` and `GET /api/prompts/:id`, so the
++  [companion browser extension](https://github.com/pgepi/minsky-extension) can read prompts
++  (including your own private ones) without a browser session — see `src/lib/api-key.ts`.
++- A minimal, logo-only login screen instead of the full marketing login page.
++
++**Upstream-sync-safe customizations:** every change in this fork lives in `patches/*.patch`, applied
++automatically during `docker build` (see `docker/Dockerfile`). Source files stay byte-for-byte
++identical to upstream in git — pulling `upstream` (`git remote -v`) and rebuilding replays the
++patches on top instead of requiring a manual re-diff. To add a new customization: edit the file,
++`git diff <file> > patches/000N-description.patch`, then `git checkout -- <file>` to keep the
++working tree pristine.
++
++**Deploying:** `docker compose up -d --build` from the repo root (see `docker-compose.yaml`).
++
++---
++
+ ## What is this?
+ 
+ A curated collection of **prompt examples** for AI chat models. Originally created for ChatGPT, these prompts work great with any modern AI assistant.

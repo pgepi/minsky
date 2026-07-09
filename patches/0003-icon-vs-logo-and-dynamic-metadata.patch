@@ -1,0 +1,139 @@
+diff --git a/src/components/layout/header.tsx b/src/components/layout/header.tsx
+index 3f3aa0ca..97b022dd 100644
+--- a/src/components/layout/header.tsx
++++ b/src/components/layout/header.tsx
+@@ -157,17 +157,17 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+             <div className="flex flex-col h-full">
+               {/* Header */}
+               <div className="flex items-center gap-3 p-6 border-b">
+-                {branding.logo && (
++                {branding.icon && (
+                   <>
+                     <Image
+-                      src={branding.logo}
++                      src={branding.icon}
+                       alt={branding.name}
+                       width={32}
+                       height={32}
+                       className="h-8 w-8 dark:hidden"
+                     />
+                     <Image
+-                      src={branding.logoDark || branding.logo}
++                      src={branding.iconDark || branding.icon}
+                       alt={branding.name}
+                       width={32}
+                       height={32}
+@@ -295,17 +295,17 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+           <ContextMenu>
+             <ContextMenuTrigger asChild>
+               <Link href="/" className="flex gap-2">
+-                {branding.logo && (
++                {branding.icon && (
+                   <>
+                     <Image
+-                      src={branding.logo}
++                      src={branding.icon}
+                       alt={branding.name}
+                       width={20}
+                       height={20}
+                       className="h-5 w-5 dark:hidden"
+                     />
+                     <Image
+-                      src={branding.logoDark || branding.logo}
++                      src={branding.iconDark || branding.icon}
+                       alt={branding.name}
+                       width={20}
+                       height={20}
+@@ -329,17 +329,17 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+           </ContextMenu>
+         ) : (
+           <Link href="/" className="flex gap-2">
+-            {branding.logo && (
++            {branding.icon && (
+               <>
+                 <Image
+-                  src={branding.logo}
++                  src={branding.icon}
+                   alt={branding.name}
+                   width={20}
+                   height={20}
+                   className="h-5 w-5 dark:hidden"
+                 />
+                 <Image
+-                  src={branding.logoDark || branding.logo}
++                  src={branding.iconDark || branding.icon}
+                   alt={branding.name}
+                   width={20}
+                   height={20}
+@@ -510,12 +510,14 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+           )}
+ 
+           {/* Developers link */}
+-          <Button asChild variant="ghost" size="icon" className="hidden 2xl:flex h-8 w-8">
+-            <Link href="/developers" title={t("nav.developers")}>
+-              <Hammer className="h-4 w-4" />
+-              <span className="sr-only">{t("nav.developers")}</span>
+-            </Link>
+-          </Button>
++          {!branding.useCloneBranding && (
++            <Button asChild variant="ghost" size="icon" className="hidden 2xl:flex h-8 w-8">
++              <Link href="/developers" title={t("nav.developers")}>
++                <Hammer className="h-4 w-4" />
++                <span className="sr-only">{t("nav.developers")}</span>
++              </Link>
++            </Button>
++          )}
+ 
+           {/* Create prompt button */}
+           {user && (
+diff --git a/src/components/providers/branding-provider.tsx b/src/components/providers/branding-provider.tsx
+index 6eeebead..0834c804 100644
+--- a/src/components/providers/branding-provider.tsx
++++ b/src/components/providers/branding-provider.tsx
+@@ -6,6 +6,8 @@ interface BrandingContextValue {
+   name: string;
+   logo: string;
+   logoDark?: string;
++  icon?: string;
++  iconDark?: string;
+   description: string;
+   appStoreUrl?: string;
+   chromeExtensionUrl?: string;
+diff --git a/src/lib/config/index.ts b/src/lib/config/index.ts
+index 3599e874..944cb67f 100644
+--- a/src/lib/config/index.ts
++++ b/src/lib/config/index.ts
+@@ -2,6 +2,9 @@ export interface BrandingConfig {
+   name: string;
+   logo: string;
+   logoDark?: string;
++  /** Small mark shown next to the app name (header). Falls back to `logo` if unset. */
++  icon?: string;
++  iconDark?: string;
+   favicon: string;
+   description: string;
+   appStoreUrl?: string;
+@@ -90,7 +93,8 @@ let cachedConfig: PromptsConfig | null = null;
+  * All env vars are prefixed with PCHAT_ to avoid conflicts.
+  * 
+  * Supported env vars:
+- *   PCHAT_NAME, PCHAT_DESCRIPTION, PCHAT_LOGO, PCHAT_LOGO_DARK, PCHAT_FAVICON, PCHAT_COLOR
++ *   PCHAT_NAME, PCHAT_DESCRIPTION, PCHAT_LOGO, PCHAT_LOGO_DARK, PCHAT_ICON, PCHAT_ICON_DARK, PCHAT_FAVICON, PCHAT_COLOR
++ *   PCHAT_APP_STORE_URL, PCHAT_CHROME_EXTENSION_URL
+  *   PCHAT_THEME_RADIUS (none|sm|md|lg), PCHAT_THEME_VARIANT (default|flat|brutal), PCHAT_THEME_DENSITY
+  *   PCHAT_AUTH_PROVIDERS (comma-separated), PCHAT_ALLOW_REGISTRATION (true|false)
+  *   PCHAT_LOCALES (comma-separated), PCHAT_DEFAULT_LOCALE
+@@ -118,9 +122,11 @@ function applyEnvOverrides(config: PromptsConfig): PromptsConfig {
+       description: env.PCHAT_DESCRIPTION || config.branding.description,
+       logo: env.PCHAT_LOGO || config.branding.logo,
+       logoDark: env.PCHAT_LOGO_DARK || env.PCHAT_LOGO || config.branding.logoDark,
++      icon: env.PCHAT_ICON || config.branding.icon || env.PCHAT_LOGO || config.branding.logo,
++      iconDark: env.PCHAT_ICON_DARK || env.PCHAT_ICON || config.branding.iconDark || env.PCHAT_LOGO_DARK || env.PCHAT_LOGO || config.branding.logoDark,
+       favicon: env.PCHAT_FAVICON || config.branding.favicon,
+-      appStoreUrl: config.branding.appStoreUrl,
+-      chromeExtensionUrl: config.branding.chromeExtensionUrl,
++      appStoreUrl: env.PCHAT_APP_STORE_URL || config.branding.appStoreUrl,
++      chromeExtensionUrl: env.PCHAT_CHROME_EXTENSION_URL || config.branding.chromeExtensionUrl,
+     },
+     theme: {
+       radius: (env.PCHAT_THEME_RADIUS as ThemeConfig['radius']) || config.theme.radius,

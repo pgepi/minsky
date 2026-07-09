@@ -1,0 +1,103 @@
+networks:
+    aws:
+      name: aws
+      external: true
+
+services:
+#  db:
+#    image: postgres:17-bookworm
+#    container_name: minsky-db
+#    restart: unless-stopped
+#    environment:
+#      POSTGRES_USER: prompts
+#      # Change this for production — see Security Considerations in DOCKER.md
+#      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-prompts}"
+#      POSTGRES_DB: prompts
+#    volumes:
+#      - ./data/postgres:/var/lib/postgresql/data
+#    healthcheck:
+#      test: ["CMD-SHELL", "pg_isready -U prompts -d prompts"]
+#      interval: 5s
+#      timeout: 5s
+#      retries: 10
+#      start_period: 10s
+
+  app:
+    image: ghcr.io/f/prompts.chat:latest
+    container_name: minsky
+    # By default, uses the pre-built image above. To build locally instead,
+    # run: docker compose up -d --build
+    build:
+       context: .
+       dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./public:/app/public
+    ports:
+      - "4444:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    environment:
+      DATABASE_URL: "${DATABASE_URL}"
+      DIRECT_URL: "${DIRECT_URL:-${DATABASE_URL}}"
+      AUTH_SECRET: "${AUTH_SECRET:-}"
+      AUTH_URL: "${AUTH_URL:-${NEXTAUTH_URL:-https://minsky.pge.pi.gov.br}}"
+      NEXTAUTH_URL: "${NEXTAUTH_URL:-https://minsky.pge.pi.gov.br}"
+      AUTH_TRUST_HOST: "${AUTH_TRUST_HOST:-true}"
+      NODE_ENV: production
+      PCHAT_NAME: "Minsky"
+      PCHAT_DESCRIPTION: "Biblioteca de Prompts da PGE-PI"
+      PCHAT_COLOR: "#704ee1"
+#      PCHAT_AUTH_PROVIDERS: "google,oidc"
+      PCHAT_AUTH_PROVIDERS: "oidc"
+      PCHAT_LOCALES: "pt-BR"
+      PCHAT_DEFAULT_LOCALE: "pt-BR"
+      PCHAT_LOGO: /minsky-logo.svg
+      PCHAT_LOGO_DARK: /minsky-logo-dark.svg
+      PCHAT_ICON: /minsky-icon.svg
+      PCHAT_ICON_DARK: /minsky-icon.svg
+      PCHAT_FAVICON: /minsky-icon.svg
+      PCHAT_ALLOW_REGISTRATION: false
+      PCHAT_FEATURE_PRIVATE_PROMPTS: true
+      PCHAT_FEATURE_CHANGE_REQUESTS: true
+      PCHAT_FEATURE_CATEGORIES: true
+      PCHAT_FEATURE_TAGS: true
+      PCHAT_FEATURE_COMMENTS: true
+      PCHAT_APP_STORE_URL: "#"
+      PCHAT_CHROME_EXTENSION_URL: "#"
+#      PCHAT_FEATURE_AI_SEARCH: true
+#      PCHAT_FEATURE_AI_GENERATION: true
+#      PCHAT_FEATURE_MCP: true
+#      OPENAI_BASE_URL: https://integrate.api.nvidia.com/v1
+#      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+#      OPENAI_GENERATIVE_MODEL: nvidia/nemotron-3-ultra-550b-a55b
+#      OPENAI_TRANSLATION_MODEL: nvidia/nemotron-3-ultra-550b-a55b
+#      OPENAI_EMBEDDING_MODEL: nvidia/nv-embed-v1
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      AUTH_OIDC_ID: "${AUTH_OIDC_ID:-}"
+      AUTH_OIDC_SECRET: "${AUTH_OIDC_SECRET:-}"
+      AUTH_OIDC_ISSUER: "${AUTH_OIDC_ISSUER:-}"
+      AUTH_OIDC_WELLKNOWN: "${AUTH_OIDC_WELLKNOWN:-}"
+      AUTH_OIDC_SCOPE: "${AUTH_OIDC_SCOPE:-openid email profile}"
+      AUTH_OIDC_NAME: "${AUTH_OIDC_NAME:-}"
+      AUTH_OIDC_LOGO: "${AUTH_OIDC_LOGO:-}"
+      AUTH_OIDC_AUTHORIZATION_URL: "${AUTH_OIDC_AUTHORIZATION_URL:-}"
+      AUTH_OIDC_TOKEN_URL: "${AUTH_OIDC_TOKEN_URL:-}"
+      AUTH_OIDC_USERINFO_URL: "${AUTH_OIDC_USERINFO_URL:-}"
+      AUTH_OIDC_JWKS_URL: "${AUTH_OIDC_JWKS_URL:-}"
+      AUTH_OIDC_TOKEN_AUTH_METHOD: "${AUTH_OIDC_TOKEN_AUTH_METHOD:-client_secret_basic}"
+      AUTH_OIDC_ENABLE_PKCE: "${AUTH_OIDC_ENABLE_PKCE:-true}"
+    networks:
+        aws:
+          ipv4_address: 172.21.1.6
+#    depends_on:
+#      db:
+#        condition: service_healthy
+
+#volumes:
+#  postgres_data:

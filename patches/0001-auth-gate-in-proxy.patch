@@ -1,0 +1,50 @@
+diff --git a/src/proxy.ts b/src/proxy.ts
+index e8daea8d..80ca3b1f 100644
+--- a/src/proxy.ts
++++ b/src/proxy.ts
+@@ -1,8 +1,44 @@
+ import { NextRequest, NextResponse } from "next/server";
++import { getToken } from "next-auth/jwt";
++import { isValidApiKeyFormat } from "@/lib/api-key";
+ 
+-export function proxy(request: NextRequest) {
++const PUBLIC_PATHS = ["/login", "/register", "/api/auth", "/api/health"];
++
++function isPublicPath(pathname: string) {
++  return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
++}
++
++// Read-only routes the browser extension calls with a PROMPTS_API_KEY header
++// instead of a session cookie. Only a format check happens here (edge-safe,
++// no DB); the route itself still verifies the key actually belongs to a user.
++function isApiKeyReadPath(pathname: string, method: string): boolean {
++  if (method !== "GET") return false;
++  return pathname === "/prompts.json" || /^\/api\/prompts\/[^/]+$/.test(pathname);
++}
++
++function hasApiKeyHeader(request: NextRequest): boolean {
++  const key = request.headers.get("PROMPTS_API_KEY");
++  return !!key && isValidApiKeyFormat(key);
++}
++
++export async function proxy(request: NextRequest) {
+   const { pathname } = request.nextUrl;
+ 
++  if (!isPublicPath(pathname) && !(isApiKeyReadPath(pathname, request.method) && hasApiKeyHeader(request))) {
++    // Must match Auth.js core's own useSecureCookies logic (@auth/core/lib/init.js),
++    // or getToken looks for the wrong cookie name and never finds a valid session.
++    const secureCookie = (process.env.AUTH_URL ?? process.env.NEXTAUTH_URL ?? "").startsWith("https://");
++    const token = await getToken({ req: request, secret: process.env.AUTH_SECRET, secureCookie });
++    if (!token) {
++      if (pathname.startsWith("/api/")) {
++        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
++      }
++      const loginUrl = new URL("/login", request.url);
++      loginUrl.searchParams.set("callbackUrl", pathname + request.nextUrl.search);
++      return NextResponse.redirect(loginUrl);
++    }
++  }
++
+   // Rewrite .prompt.md and .prompt.yml requests to the raw API route
+   if (pathname.startsWith("/prompts/") && (pathname.endsWith(".prompt.md") || pathname.endsWith(".prompt.yml"))) {
+     const id = pathname.slice("/prompts/".length);

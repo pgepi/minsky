@@ -1,0 +1,304 @@
+diff --git a/src/app/(auth)/layout.tsx b/src/app/(auth)/layout.tsx
+index 2cbe347d..981a59d1 100644
+--- a/src/app/(auth)/layout.tsx
++++ b/src/app/(auth)/layout.tsx
+@@ -1,10 +1,16 @@
+-export default function AuthLayout({
++import { headers } from "next/headers";
++
++export default async function AuthLayout({
+   children,
+ }: {
+   children: React.ReactNode;
+ }) {
++  const headersList = await headers();
++  const pathname = headersList.get("x-pathname") || "";
++  const isLoginRoute = pathname === "/login";
++
+   return (
+-    <div className="min-h-screen flex items-center justify-center -mt-16">
++    <div className={`min-h-screen flex items-center justify-center ${isLoginRoute ? "" : "-mt-16"}`}>
+       {children}
+     </div>
+   );
+diff --git a/src/app/(auth)/login/page.tsx b/src/app/(auth)/login/page.tsx
+index fc37e003..c1065793 100644
+--- a/src/app/(auth)/login/page.tsx
++++ b/src/app/(auth)/login/page.tsx
+@@ -1,6 +1,5 @@
+ import { Metadata } from "next";
+-import Link from "next/link";
+-import { getTranslations } from "next-intl/server";
++import Image from "next/image";
+ import { getConfig } from "@/lib/config";
+ import { getConfiguredProviderIds, getProviderMetadata } from "@/lib/auth/provider-metadata";
+ import { AuthContent } from "@/components/auth/auth-content";
+@@ -11,32 +10,22 @@ export const metadata: Metadata = {
+ };
+ 
+ export default async function LoginPage() {
+-  const t = await getTranslations("auth");
+   const config = await getConfig();
+   const providers = getConfiguredProviderIds(config);
+-  const hasCredentials = providers.includes("credentials");
+-  const hasOnlyCredentials = providers.length === 1 && hasCredentials;
+   const useCloneBranding = config.homepage?.useCloneBranding ?? false;
+   const { displayNames, logos } = getProviderMetadata(providers);
++  const { logo, logoDark, name } = config.branding;
+ 
+   return (
+     <div className="container flex min-h-[calc(100vh-6rem)] flex-col items-center justify-center py-8">
+-      <div className="w-full max-w-sm space-y-4">
+-        <div className="text-center space-y-1">
+-          <h1 className="text-xl font-semibold">{t("login")}</h1>
+-          <p className="text-xs text-muted-foreground">
+-            {hasOnlyCredentials ? t("loginDescription") : t("loginDescriptionOAuth")}
+-          </p>
+-        </div>
+-        <div className="border rounded-lg p-4">
+-          <AuthContent providers={providers} mode="login" useCloneBranding={useCloneBranding} providerDisplayNames={displayNames} providerLogos={logos} />
+-        </div>
+-        {hasCredentials && (
+-          <p className="text-center text-xs text-muted-foreground">
+-            {t("noAccount")}{" "}
+-            <Link href="/register" className="text-foreground hover:underline">{t("register")}</Link>
+-          </p>
++      <div className="w-full max-w-sm flex flex-col items-center gap-8">
++        {logo && (
++          <>
++            <Image src={logo} alt={name} width={48} height={48} className="h-12 w-auto dark:hidden" priority />
++            <Image src={logoDark || logo} alt={name} width={48} height={48} className="h-12 w-auto hidden dark:block" priority />
++          </>
+         )}
++        <AuthContent providers={providers} mode="login" useCloneBranding={useCloneBranding} providerDisplayNames={displayNames} providerLogos={logos} />
+       </div>
+     </div>
+   );
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index b6bcc492..cfd372f0 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -38,80 +38,77 @@ const playfairDisplay = Playfair_Display({
+   style: ["normal", "italic"],
+ });
+ 
+-export const metadata: Metadata = {
+-  metadataBase: new URL(process.env.NEXTAUTH_URL || "http://localhost:3000"),
+-  title: {
+-    default: "prompts.chat - AI Prompts Community",
+-    template: "%s | prompts.chat",
+-  },
+-  description:
+-    "Discover, collect, and share the best AI prompts for ChatGPT, Claude, Gemini, and more. Join the largest community of AI prompt engineers and creators.",
+-  keywords: [
+-    "AI prompts",
+-    "ChatGPT prompts",
+-    "Claude prompts",
+-    "prompt engineering",
+-    "AI tools",
+-    "prompt library",
+-    "GPT prompts",
+-    "AI assistant",
+-    "prompt templates",
+-  ],
+-  authors: [{ name: "prompts.chat community" }],
+-  creator: "prompts.chat",
+-  publisher: "prompts.chat",
+-  icons: {
+-    icon: [
+-      { url: "/favicon/favicon.svg", type: "image/svg+xml" },
+-      { url: "/favicon/favicon-96x96.png", sizes: "96x96", type: "image/png" },
+-      { url: "/favicon/favicon.ico", sizes: "48x48" },
+-    ],
+-    apple: "/favicon/apple-touch-icon.png",
+-    shortcut: "/favicon/favicon.svg",
+-  },
+-  manifest: "/favicon/site.webmanifest",
+-  other: {
+-    "apple-mobile-web-app-title": "prompts.chat",
+-  },
+-  openGraph: {
+-    type: "website",
+-    locale: "en_US",
+-    siteName: "prompts.chat",
+-    title: "prompts.chat - AI Prompts Community",
+-    description:
+-      "Discover, collect, and share the best AI prompts for ChatGPT, Claude, Gemini, and more. Join the largest community of AI prompt engineers.",
+-    images: [
+-      {
+-        url: "/og.png",
+-        width: 1200,
+-        height: 630,
+-        alt: "prompts.chat - AI Prompts Community",
+-      },
++export async function generateMetadata(): Promise<Metadata> {
++  const config = await getConfig();
++  const { name, description, favicon } = config.branding;
++
++  return {
++    metadataBase: new URL(process.env.NEXTAUTH_URL || "http://localhost:3000"),
++    title: {
++      default: name,
++      template: `%s | ${name}`,
++    },
++    description,
++    keywords: [
++      "AI prompts",
++      "ChatGPT prompts",
++      "Claude prompts",
++      "prompt engineering",
++      "AI tools",
++      "prompt library",
++      "GPT prompts",
++      "AI assistant",
++      "prompt templates",
+     ],
+-  },
+-  twitter: {
+-    card: "summary_large_image",
+-    title: "prompts.chat - AI Prompts Community",
+-    description:
+-      "Discover, collect, and share the best AI prompts for ChatGPT, Claude, Gemini, and more.",
+-    images: ["/og.png"],
+-    creator: "@promptschat",
+-  },
+-  robots: {
+-    index: true,
+-    follow: true,
+-    googleBot: {
++    authors: [{ name: `${name} community` }],
++    creator: name,
++    publisher: name,
++    icons: {
++      icon: favicon,
++      apple: favicon,
++      shortcut: favicon,
++    },
++    manifest: "/favicon/site.webmanifest",
++    other: {
++      "apple-mobile-web-app-title": name,
++    },
++    openGraph: {
++      type: "website",
++      locale: "en_US",
++      siteName: name,
++      title: name,
++      description,
++      images: [
++        {
++          url: "/og.png",
++          width: 1200,
++          height: 630,
++          alt: name,
++        },
++      ],
++    },
++    twitter: {
++      card: "summary_large_image",
++      title: name,
++      description,
++      images: ["/og.png"],
++    },
++    robots: {
+       index: true,
+       follow: true,
+-      "max-video-preview": -1,
+-      "max-image-preview": "large",
+-      "max-snippet": -1,
++      googleBot: {
++        index: true,
++        follow: true,
++        "max-video-preview": -1,
++        "max-image-preview": "large",
++        "max-snippet": -1,
++      },
+     },
+-  },
+-  alternates: {
+-    canonical: process.env.NEXTAUTH_URL || "https://prompts.chat",
+-  },
+-};
++    alternates: {
++      canonical: process.env.NEXTAUTH_URL || "https://prompts.chat",
++    },
++  };
++}
+ 
+ const radiusValues = {
+   none: "0",
+@@ -120,28 +117,39 @@ const radiusValues = {
+   lg: "0.75rem",
+ };
+ 
++function srgbToLinear(channel: number): number {
++  const c = channel / 255;
++  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
++}
++
++// Exact sRGB -> OKLab -> OKLCH conversion (Björn Ottosson's formulas).
++// A naive HSL-style hue angle does NOT correspond to OKLCH's hue space
++// (e.g. orange #ff6600 comes out looking red) - this does the real math.
+ function hexToOklch(hex: string): string {
+   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+   if (!result) return "oklch(0.5 0.2 260)";
+-  
+-  const r = parseInt(result[1], 16) / 255;
+-  const g = parseInt(result[2], 16) / 255;
+-  const b = parseInt(result[3], 16) / 255;
+-  
+-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+-  const max = Math.max(r, g, b);
+-  const min = Math.min(r, g, b);
+-  const c = (max - min) * 0.4;
+-  
+-  let h = 0;
+-  if (max !== min) {
+-    if (max === r) h = ((g - b) / (max - min)) * 60;
+-    else if (max === g) h = (2 + (b - r) / (max - min)) * 60;
+-    else h = (4 + (r - g) / (max - min)) * 60;
+-  }
+-  if (h < 0) h += 360;
+-  
+-  return `oklch(${(l * 0.8 + 0.2).toFixed(3)} ${c.toFixed(3)} ${h.toFixed(1)})`;
++
++  const r = srgbToLinear(parseInt(result[1], 16));
++  const g = srgbToLinear(parseInt(result[2], 16));
++  const b = srgbToLinear(parseInt(result[3], 16));
++
++  const l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
++  const m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
++  const s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
++
++  const l_ = Math.cbrt(l);
++  const m_ = Math.cbrt(m);
++  const s_ = Math.cbrt(s);
++
++  const L = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_;
++  const A = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_;
++  const B = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_;
++
++  const C = Math.sqrt(A * A + B * B);
++  let H = (Math.atan2(B, A) * 180) / Math.PI;
++  if (H < 0) H += 360;
++
++  return `oklch(${L.toFixed(3)} ${C.toFixed(3)} ${H.toFixed(1)})`;
+ }
+ 
+ export default async function RootLayout({
+@@ -153,6 +161,7 @@ export default async function RootLayout({
+   const pathname = headersList.get("x-pathname") || headersList.get("x-invoke-path") || "";
+   const isEmbedRoute = pathname.startsWith("/embed");
+   const isKidsRoute = pathname.startsWith("/kids");
++  const isLoginRoute = pathname === "/login";
+   
+   const locale = await getLocale();
+   const messages = await getMessages();
+@@ -191,7 +200,7 @@ export default async function RootLayout({
+           <Analytics gaId={process.env.GOOGLE_ANALYTICS_ID} />
+         )}
+         <Providers locale={locale} messages={messages} theme={config.theme} branding={{ ...config.branding, useCloneBranding: config.homepage?.useCloneBranding }}>
+-          {isEmbedRoute || isKidsRoute ? (
++          {isEmbedRoute || isKidsRoute || isLoginRoute ? (
+             children
+           ) : (
+             <>
