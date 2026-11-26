@@ -5,48 +5,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Sparkles, X } from "lucide-react";
 import { useBranding } from "@/components/providers/branding-provider";
-
-export interface AnnouncementBannerConfig {
-  // Unique id used for the localStorage dismissal key. Bump this to re-show
-  // the banner after editing the message for a new announcement.
-  id: string;
-  // Optional href; if provided the banner becomes a link.
-  href?: string;
-  // Whether the link should open in a new tab. Defaults to true for external links.
-  external?: boolean;
-  // Main message; rendered on small+ screens.
-  message: React.ReactNode;
-  // Shorter message rendered on mobile (falls back to `message`).
-  messageShort?: React.ReactNode;
-  // Optional call-to-action label rendered after the message (e.g. "View session →").
-  cta?: string;
-}
-
-// Edit this to change/disable the active announcement.
-// Set to `null` to hide the banner entirely.
-export const ACTIVE_ANNOUNCEMENT: AnnouncementBannerConfig | null = {
-  id: "ms-build-2026",
-  href: "https://build.microsoft.com/en-US/sessions/LTG468",
-  external: true,
-  message: (
-    <>
-      <span className="font-semibold">Fatih Kadir Akın</span> is speaking about
-      prompts.chat at <span className="font-semibold">Microsoft Build 2026</span>
-      {" · June 2–3, San Francisco"}
-    </>
-  ),
-  messageShort: (
-    <>
-      <span className="font-semibold">prompts.chat</span> at Microsoft Build 2026
-    </>
-  ),
-  cta: "View session →",
-};
+import type { AnnouncementConfig } from "@/lib/config";
 
 export function AnnouncementBanner({
-  announcement = ACTIVE_ANNOUNCEMENT,
+  announcement,
 }: {
-  announcement?: AnnouncementBannerConfig | null;
+  announcement?: AnnouncementConfig | null;
 }) {
   const branding = useBranding();
   const searchParams = useSearchParams();

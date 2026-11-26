@@ -87,6 +87,36 @@ describe("GET /api/prompts", () => {
     expect(data.perPage).toBe(24);
   });
 
+  it("should fall back to defaults when pagination parameters are malformed", async () => {
+    vi.mocked(db.prompt.findMany).mockResolvedValue([]);
+    vi.mocked(db.prompt.count).mockResolvedValue(0);
+
+    const request = new Request(
+      "http://localhost:3000/api/prompts?page=not-a-number&perPage=bad-value"
+    );
+    const response = await GET(request);
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.page).toBe(1);
+    expect(data.perPage).toBe(24);
+  });
+
+  it("should clamp pagination parameters to configured maximums", async () => {
+    vi.mocked(db.prompt.findMany).mockResolvedValue([]);
+    vi.mocked(db.prompt.count).mockResolvedValue(0);
+
+    const request = new Request(
+      "http://localhost:3000/api/prompts?page=20000&perPage=999"
+    );
+    const response = await GET(request);
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.page).toBe(10000);
+    expect(data.perPage).toBe(100);
+  });
+
   it("should filter by type", async () => {
     vi.mocked(db.prompt.findMany).mockResolvedValue([]);
     vi.mocked(db.prompt.count).mockResolvedValue(0);
@@ -97,6 +127,67 @@ describe("GET /api/prompts", () => {
     expect(db.prompt.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ type: "IMAGE" }),
+      })
+    );
+  });
+
+  it("should exclude bots when no type is given", async () => {
+    vi.mocked(db.prompt.findMany).mockResolvedValue([]);
+    vi.mocked(db.prompt.count).mockResolvedValue(0);
+
+    await GET(new Request("http://localhost:3000/api/prompts"));
+
+    expect(db.prompt.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ type: { notIn: ["BOT", "CLASSIFIER"] } }),
+      })
+    );
+    expect(db.prompt.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ type: { notIn: ["BOT", "CLASSIFIER"] } }),
+    });
+  });
+
+  it("should exclude bots from the trending filter by default", async () => {
+    vi.mocked(db.prompt.findMany).mockResolvedValue([]);
+    vi.mocked(db.prompt.count).mockResolvedValue(0);
+
+    await GET(new Request("http://localhost:3000/api/prompts?trending=1"));
+
+    expect(db.prompt.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          type: { notIn: ["BOT", "CLASSIFIER"] },
+          trendingUntil: { gt: expect.any(Date) },
+        }),
+      })
+    );
+  });
+
+  it("should return trending bots when type=BOT and trending=1 are requested", async () => {
+    vi.mocked(db.prompt.findMany).mockResolvedValue([]);
+    vi.mocked(db.prompt.count).mockResolvedValue(0);
+
+    await GET(new Request("http://localhost:3000/api/prompts?trending=1&type=BOT"));
+
+    expect(db.prompt.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          type: "BOT",
+          trendingUntil: { gt: expect.any(Date) },
+        }),
+      })
+    );
+  });
+
+  it("should return bots when type=BOT is requested", async () => {
+    vi.mocked(db.prompt.findMany).mockResolvedValue([]);
+    vi.mocked(db.prompt.count).mockResolvedValue(0);
+
+    await GET(new Request("http://localhost:3000/api/prompts?type=BOT"));
+
+    expect(db.prompt.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ type: "BOT" }),
       })
     );
   });
