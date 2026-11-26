@@ -54,7 +54,7 @@ services:
       PCHAT_COLOR: "#704ee1"
 #      PCHAT_AUTH_PROVIDERS: "google,oidc"
       PCHAT_AUTH_PROVIDERS: "oidc"
-      PCHAT_LOCALES: "pt,en"
+      PCHAT_LOCALES: "pt"
       PCHAT_DEFAULT_LOCALE: "pt"
       PCHAT_LOGO: /minsky-logo.svg
       PCHAT_LOGO_DARK: /minsky-logo-dark.svg

@@ -1,0 +1,129 @@
+diff --git a/src/components/layout/header.tsx b/src/components/layout/header.tsx
+index dc96748b..77b35752 100644
+--- a/src/components/layout/header.tsx
++++ b/src/components/layout/header.tsx
+@@ -139,7 +139,8 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+   const moreNavItems = [
+     ...(user ? [{ href: "/feed", label: t("nav.feed") }] : []),
+     { href: "/workflows", label: t("nav.workflows") },
+-    { href: "/classifiers", label: t("nav.classifiers") },
++    // Minsky: bots/teams/classifiers are upstream-only sections, hidden under clone branding
++    ...(branding.useCloneBranding ? [] : [{ href: "/classifiers", label: t("nav.classifiers") }]),
+     { href: "/categories", label: t("nav.categories") },
+     { href: "/tags", label: t("nav.tags") },
+     { href: "/taste", label: t("nav.taste") },
+@@ -226,20 +227,24 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+                       </Link>
+                     </>
+                   )}
+-                  <Link 
+-                    href="/bots/teams" 
+-                    onClick={() => setMobileMenuOpen(false)}
+-                    className={mobileNavClass("/bots/teams")}
+-                  >
+-                    {t("nav.teams")}
+-                  </Link>
+-                  <Link 
+-                    href="/bots" 
+-                    onClick={() => setMobileMenuOpen(false)}
+-                    className={mobileNavClass("/bots")}
+-                  >
+-                    {t("nav.bots")}
+-                  </Link>
++                  {!branding.useCloneBranding && (
++                    <Link 
++                      href="/bots/teams" 
++                      onClick={() => setMobileMenuOpen(false)}
++                      className={mobileNavClass("/bots/teams")}
++                    >
++                      {t("nav.teams")}
++                    </Link>
++                  )}
++                  {!branding.useCloneBranding && (
++                    <Link 
++                      href="/bots" 
++                      onClick={() => setMobileMenuOpen(false)}
++                      className={mobileNavClass("/bots")}
++                    >
++                      {t("nav.bots")}
++                    </Link>
++                  )}
+                   <Link 
+                     href="/skills" 
+                     onClick={() => setMobileMenuOpen(false)}
+@@ -261,13 +266,15 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+                   >
+                     {t("nav.workflows")}
+                   </Link>
+-                  <Link 
+-                    href="/classifiers" 
+-                    onClick={() => setMobileMenuOpen(false)}
+-                    className={mobileNavClass("/classifiers")}
+-                  >
+-                    {t("nav.classifiers")}
+-                  </Link>
++                  {!branding.useCloneBranding && (
++                    <Link 
++                      href="/classifiers" 
++                      onClick={() => setMobileMenuOpen(false)}
++                      className={mobileNavClass("/classifiers")}
++                    >
++                      {t("nav.classifiers")}
++                    </Link>
++                  )}
+                   <Link 
+                     href="/categories" 
+                     onClick={() => setMobileMenuOpen(false)}
+@@ -409,18 +416,22 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+               {t("nav.collection")}
+             </Link>
+           )}
+-          <Link
+-            href="/bots/teams"
+-            className={desktopNavClass("/bots/teams")}
+-          >
+-            {t("nav.teams")}
+-          </Link>
+-          <Link
+-            href="/bots"
+-            className={desktopNavClass("/bots")}
+-          >
+-            {t("nav.bots")}
+-          </Link>
++          {!branding.useCloneBranding && (
++            <Link
++              href="/bots/teams"
++              className={desktopNavClass("/bots/teams")}
++            >
++              {t("nav.teams")}
++            </Link>
++          )}
++          {!branding.useCloneBranding && (
++            <Link
++              href="/bots"
++              className={desktopNavClass("/bots")}
++            >
++              {t("nav.bots")}
++            </Link>
++          )}
+           <Link
+             href="/skills"
+             className={desktopNavClass("/skills")}
+diff --git a/src/lib/seo.ts b/src/lib/seo.ts
+index 6e34cb8e..4d3751e0 100644
+--- a/src/lib/seo.ts
++++ b/src/lib/seo.ts
+@@ -142,6 +142,13 @@ export function buildPageMetadata({
+   openGraphType = "website",
+   image,
+ }: PageMetadataOptions): Metadata {
++  // Minsky: upstream SEO strings hardcode "prompts.chat"; swap in the configured name
++  if (process.env.PCHAT_NAME) {
++    title = path === "/" && process.env.PCHAT_DESCRIPTION
++      ? `${SITE_NAME} - ${process.env.PCHAT_DESCRIPTION}`
++      : title.replaceAll("prompts.chat", SITE_NAME);
++    description = description.replaceAll("prompts.chat", SITE_NAME);
++  }
+   const socialTitle = absoluteTitle ? title : `${title} | ${SITE_NAME}`;
+   const images = image === "route" ? undefined : image ? [{ url: image }] : [DEFAULT_OG_IMAGE];
+ 
