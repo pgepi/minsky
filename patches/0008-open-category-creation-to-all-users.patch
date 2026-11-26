@@ -1,0 +1,240 @@
+diff --git a/src/app/api/categories/route.ts b/src/app/api/categories/route.ts
+new file mode 100644
+index 00000000..89af5540
+--- /dev/null
++++ b/src/app/api/categories/route.ts
+@@ -0,0 +1,46 @@
++import { NextRequest, NextResponse } from "next/server";
++import { revalidateTag } from "next/cache";
++import { auth } from "@/lib/auth";
++import { db } from "@/lib/db";
++import { slugify } from "@/lib/slug";
++
++// POST - Create a category (any logged-in user)
++export async function POST(request: NextRequest) {
++  try {
++    const session = await auth();
++    if (!session?.user) {
++      return NextResponse.json(
++        { error: "unauthorized", message: "You must be logged in" },
++        { status: 401 }
++      );
++    }
++
++    const body = await request.json();
++    const { name, parentId } = body;
++
++    if (!name || typeof name !== "string" || !name.trim()) {
++      return NextResponse.json({ error: "Name is required" }, { status: 400 });
++    }
++
++    const base = slugify(name.trim());
++    let slug = base;
++    for (let i = 2; await db.category.findUnique({ where: { slug } }); i++) {
++      slug = `${base}-${i}`;
++    }
++
++    const category = await db.category.create({
++      data: {
++        name: name.trim(),
++        slug,
++        parentId: parentId || null,
++      },
++    });
++
++    revalidateTag("categories", "max");
++
++    return NextResponse.json(category);
++  } catch (error) {
++    console.error("Error creating category:", error);
++    return NextResponse.json({ error: "Failed to create category" }, { status: 500 });
++  }
++}
+diff --git a/messages/en.json b/messages/en.json
+index ee7d5808..fbcddfb1 100644
+--- a/messages/en.json
++++ b/messages/en.json
+@@ -298,6 +298,11 @@
+     "insert": "Insert",
+     "selectCategory": "Select a category",
+     "noCategory": "None",
++    "createCategory": "Create a new category",
++    "newCategoryPlaceholder": "New category name",
++    "createCategoryAction": "Create",
++    "newCategoryParentPlaceholder": "Parent category (optional)",
++    "newCategoryParentNone": "No parent (top-level)",
+     "mediaUrl": "Media URL",
+     "mediaUrlPlaceholder": "https://...",
+     "mediaImage": "Example Media Image",
+diff --git a/messages/pt.json b/messages/pt.json
+index 639c217f..2ea853f4 100644
+--- a/messages/pt.json
++++ b/messages/pt.json
+@@ -298,6 +298,11 @@
+     "insert": "Inserir",
+     "selectCategory": "Selecione uma categoria",
+     "noCategory": "Nenhuma",
++    "createCategory": "Criar nova categoria",
++    "newCategoryPlaceholder": "Nome da nova categoria",
++    "createCategoryAction": "Criar",
++    "newCategoryParentPlaceholder": "Categoria pai (opcional)",
++    "newCategoryParentNone": "Sem pai (categoria principal)",
+     "mediaUrl": "URL da Mídia",
+     "mediaUrlPlaceholder": "https://...",
+     "mediaImage": "Imagem de Mídia",
+diff --git a/src/components/prompts/prompt-form.tsx b/src/components/prompts/prompt-form.tsx
+index 7ab1957f..65778afe 100644
+--- a/src/components/prompts/prompt-form.tsx
++++ b/src/components/prompts/prompt-form.tsx
+@@ -429,6 +429,12 @@ export function PromptForm({ categories, tags, initialData, initialContributors
+   const [usedAiButtons, setUsedAiButtons] = useState<Set<string>>(new Set());
+   const builderRef = useRef<PromptBuilderHandle>(null);
+   const [availableGenerators, setAvailableGenerators] = useState<string[]>([]);
++  const [localCategories, setLocalCategories] = useState(categories);
++  const [showNewCategory, setShowNewCategory] = useState(false);
++  const [newCategoryName, setNewCategoryName] = useState("");
++  const [newCategoryParentId, setNewCategoryParentId] = useState("");
++  const [creatingCategory, setCreatingCategory] = useState(false);
++  const [newCategoryError, setNewCategoryError] = useState<string | null>(null);
+ 
+   // Get builder data on first render
+   const [builderData] = useState(() => getBuilderData());
+@@ -672,6 +678,34 @@ export function PromptForm({ categories, tags, initialData, initialContributors
+     }
+   }
+ 
++  const createCategory = async () => {
++    const name = newCategoryName.trim();
++    if (!name) return;
++    setCreatingCategory(true);
++    setNewCategoryError(null);
++    try {
++      const res = await fetch("/api/categories", {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify({ name, parentId: newCategoryParentId || undefined }),
++      });
++      const data = await res.json();
++      if (!res.ok) {
++        setNewCategoryError(data.message || data.error || tCommon("somethingWentWrong"));
++        return;
++      }
++      setLocalCategories((prev) => [...prev, { id: data.id, name: data.name, slug: data.slug, parentId: data.parentId }]);
++      form.setValue("categoryId", data.id, { shouldDirty: true, shouldValidate: true });
++      setNewCategoryName("");
++      setNewCategoryParentId("");
++      setShowNewCategory(false);
++    } catch {
++      setNewCategoryError(tCommon("somethingWentWrong"));
++    } finally {
++      setCreatingCategory(false);
++    }
++  };
++
+   const toggleTag = (tagId: string) => {
+     const current = form.getValues("tagIds");
+     if (current.includes(tagId)) {
+@@ -784,8 +818,8 @@ export function PromptForm({ categories, tags, initialData, initialContributors
+                     {t("promptCategory")}
+                     <AiGenerateButton field="category" label="Category" />
+                   </FormLabel>
+-                  <Select 
+-                    onValueChange={(value) => field.onChange(value === "__none__" ? undefined : value)} 
++                  <Select
++                    onValueChange={(value) => field.onChange(value === "__none__" ? undefined : value)}
+                     value={field.value || "__none__"}
+                   >
+                     <FormControl>
+@@ -795,14 +829,14 @@ export function PromptForm({ categories, tags, initialData, initialContributors
+                     </FormControl>
+                     <SelectContent>
+                       <SelectItem value="__none__">{t("noCategory")}</SelectItem>
+-                      {categories
++                      {localCategories
+                         .filter((c) => c.id && !c.parentId)
+                         .map((parent) => (
+                           <div key={parent.id}>
+                             <SelectItem value={parent.id} className="font-medium">
+                               {parent.name}
+                             </SelectItem>
+-                            {categories
++                            {localCategories
+                               .filter((c) => c.parentId === parent.id)
+                               .map((child) => (
+                                 <SelectItem key={child.id} value={child.id} className="pl-6 text-muted-foreground">
+@@ -813,6 +847,75 @@ export function PromptForm({ categories, tags, initialData, initialContributors
+                         ))}
+                     </SelectContent>
+                   </Select>
++                  {!showNewCategory ? (
++                    <button
++                      type="button"
++                      className="mt-1 text-xs text-muted-foreground hover:text-foreground"
++                      onClick={() => setShowNewCategory(true)}
++                    >
++                      + {t("createCategory")}
++                    </button>
++                  ) : (
++                    <div className="mt-1.5 space-y-1.5">
++                      <Select value={newCategoryParentId || "__none__"} onValueChange={(v) => setNewCategoryParentId(v === "__none__" ? "" : v)}>
++                        <SelectTrigger className="h-8 text-sm w-full">
++                          <SelectValue placeholder={t("newCategoryParentPlaceholder")} />
++                        </SelectTrigger>
++                        <SelectContent>
++                          <SelectItem value="__none__">{t("newCategoryParentNone")}</SelectItem>
++                          {localCategories
++                            .filter((c) => !c.parentId)
++                            .map((parent) => (
++                              <SelectItem key={parent.id} value={parent.id}>
++                                {parent.name}
++                              </SelectItem>
++                            ))}
++                        </SelectContent>
++                      </Select>
++                      <div className="flex items-center gap-1.5">
++                      <Input
++                        autoFocus
++                        className="h-8 text-sm"
++                        placeholder={t("newCategoryPlaceholder")}
++                        value={newCategoryName}
++                        onChange={(e) => setNewCategoryName(e.target.value)}
++                        onKeyDown={(e) => {
++                          if (e.key === "Enter") {
++                            e.preventDefault();
++                            createCategory();
++                          }
++                        }}
++                        disabled={creatingCategory}
++                      />
++                      <Button
++                        type="button"
++                        size="sm"
++                        className="h-8"
++                        disabled={creatingCategory || !newCategoryName.trim()}
++                        onClick={createCategory}
++                      >
++                        {creatingCategory ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t("createCategoryAction")}
++                      </Button>
++                      <Button
++                        type="button"
++                        variant="ghost"
++                        size="sm"
++                        className="h-8"
++                        onClick={() => {
++                          setShowNewCategory(false);
++                          setNewCategoryName("");
++                          setNewCategoryParentId("");
++                          setNewCategoryError(null);
++                        }}
++                      >
++                        {tCommon("cancel")}
++                      </Button>
++                      </div>
++                    </div>
++                  )}
++                  {newCategoryError && (
++                    <p className="mt-1 text-xs text-destructive">{newCategoryError}</p>
++                  )}
+                   <FormMessage />
+                 </FormItem>
+               )}

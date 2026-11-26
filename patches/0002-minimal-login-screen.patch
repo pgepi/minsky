@@ -75,10 +75,10 @@ index fc37e003..c1065793 100644
      </div>
    );
 diff --git a/src/app/layout.tsx b/src/app/layout.tsx
-index b6bcc492..cfd372f0 100644
+index b6bcc492..6932854c 100644
 --- a/src/app/layout.tsx
 +++ b/src/app/layout.tsx
-@@ -38,80 +38,77 @@ const playfairDisplay = Playfair_Display({
+@@ -38,80 +38,80 @@ const playfairDisplay = Playfair_Display({
    style: ["normal", "italic"],
  });
  
@@ -221,12 +221,15 @@ index b6bcc492..cfd372f0 100644
 +    alternates: {
 +      canonical: process.env.NEXTAUTH_URL || "https://prompts.chat",
 +    },
++    ...(process.env.GOOGLE_SITE_VERIFICATION
++      ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
++      : {}),
 +  };
 +}
  
  const radiusValues = {
    none: "0",
-@@ -120,28 +117,39 @@ const radiusValues = {
+@@ -120,28 +120,39 @@ const radiusValues = {
    lg: "0.75rem",
  };
  
@@ -285,7 +288,7 @@ index b6bcc492..cfd372f0 100644
  }
  
  export default async function RootLayout({
-@@ -153,6 +161,7 @@ export default async function RootLayout({
+@@ -153,6 +164,7 @@ export default async function RootLayout({
    const pathname = headersList.get("x-pathname") || headersList.get("x-invoke-path") || "";
    const isEmbedRoute = pathname.startsWith("/embed");
    const isKidsRoute = pathname.startsWith("/kids");
@@ -293,7 +296,7 @@ index b6bcc492..cfd372f0 100644
    
    const locale = await getLocale();
    const messages = await getMessages();
-@@ -191,7 +200,7 @@ export default async function RootLayout({
+@@ -191,7 +203,7 @@ export default async function RootLayout({
            <Analytics gaId={process.env.GOOGLE_ANALYTICS_ID} />
          )}
          <Providers locale={locale} messages={messages} theme={config.theme} branding={{ ...config.branding, useCloneBranding: config.homepage?.useCloneBranding }}>

@@ -1,0 +1,192 @@
+diff --git a/messages/en.json b/messages/en.json
+index ee7d5808..cf239340 100644
+--- a/messages/en.json
++++ b/messages/en.json
+@@ -443,6 +443,12 @@
+     "create": "Create Category",
+     "edit": "Edit Category",
+     "delete": "Delete Category",
++    "deleteConfirmTitle": "Delete category?",
++    "deleteConfirmDescription": "\"{name}\" will be removed. This cannot be undone.",
++    "deleteHasChildren": "Remove or move its subcategories first.",
++    "deleteHasPrompts": "Move its prompts to another category first.",
++    "deleted": "Category deleted",
++    "deleteFailed": "Failed to delete category",
+     "name": "Name",
+     "parent": "Parent Category",
+     "noCategories": "No categories found",
+diff --git a/messages/pt.json b/messages/pt.json
+index 639c217f..6b40db49 100644
+--- a/messages/pt.json
++++ b/messages/pt.json
+@@ -443,6 +443,12 @@
+     "create": "Criar Categoria",
+     "edit": "Editar Categoria",
+     "delete": "Excluir Categoria",
++    "deleteConfirmTitle": "Excluir categoria?",
++    "deleteConfirmDescription": "\"{name}\" será removida. Esta ação não pode ser desfeita.",
++    "deleteHasChildren": "Remova ou mova as subcategorias primeiro.",
++    "deleteHasPrompts": "Mova os prompts para outra categoria primeiro.",
++    "deleted": "Categoria excluída",
++    "deleteFailed": "Falha ao excluir categoria",
+     "name": "Nome",
+     "parent": "Categoria Pai",
+     "noCategories": "Nenhuma categoria encontrada",
+diff --git a/src/app/api/admin/categories/[id]/route.ts b/src/app/api/admin/categories/[id]/route.ts
+index a13fbd46..e8d95016 100644
+--- a/src/app/api/admin/categories/[id]/route.ts
++++ b/src/app/api/admin/categories/[id]/route.ts
+@@ -52,6 +52,18 @@ export async function DELETE(
+ 
+     const { id } = await params;
+ 
++    const [childCount, promptCount] = await Promise.all([
++      db.category.count({ where: { parentId: id } }),
++      db.prompt.count({ where: { categoryId: id } }),
++    ]);
++
++    if (childCount > 0) {
++      return NextResponse.json({ error: "has_children" }, { status: 409 });
++    }
++    if (promptCount > 0) {
++      return NextResponse.json({ error: "has_prompts" }, { status: 409 });
++    }
++
+     await db.category.delete({
+       where: { id },
+     });
+diff --git a/src/app/categories/page.tsx b/src/app/categories/page.tsx
+index 9fe9c4eb..59287d83 100644
+--- a/src/app/categories/page.tsx
++++ b/src/app/categories/page.tsx
+@@ -5,6 +5,7 @@ import { FolderOpen, ChevronRight } from "lucide-react";
+ import { auth } from "@/lib/auth";
+ import { db } from "@/lib/db";
+ import { SubscribeButton } from "@/components/categories/subscribe-button";
++import { DeleteCategoryButton } from "@/components/categories/delete-category-button";
+ 
+ // Visible prompt filter
+ const visiblePromptFilter = {
+@@ -71,6 +72,7 @@ export default async function CategoriesPage() {
+     : [];
+ 
+   const subscribedIds = new Set(subscriptions.map((s) => s.categoryId));
++  const isAdmin = session?.user?.role === "ADMIN";
+ 
+   return (
+     <div className="container py-6">
+@@ -113,6 +115,9 @@ export default async function CategoriesPage() {
+                     <span className="text-xs text-muted-foreground">
+                       {category.promptCount} {t("prompts")}
+                     </span>
++                    {isAdmin && (
++                      <DeleteCategoryButton categoryId={category.id} categoryName={category.name} />
++                    )}
+                   </div>
+                   {category.description && (
+                     <p className="text-sm text-muted-foreground mt-0.5">
+@@ -151,6 +156,9 @@ export default async function CategoriesPage() {
+                         <span className="text-xs text-muted-foreground">
+                           {child.promptCount}
+                         </span>
++                        {isAdmin && (
++                          <DeleteCategoryButton categoryId={child.id} categoryName={child.name} />
++                        )}
+                       </div>
+                       {child.description && (
+                         <p className="text-xs text-muted-foreground mt-1 ml-6 line-clamp-1">
+diff --git a/src/components/categories/delete-category-button.tsx b/src/components/categories/delete-category-button.tsx
+new file mode 100644
+index 00000000..20498dbf
+--- /dev/null
++++ b/src/components/categories/delete-category-button.tsx
+@@ -0,0 +1,89 @@
++"use client";
++
++import { useState } from "react";
++import { useTranslations } from "next-intl";
++import { Trash2, Loader2 } from "lucide-react";
++import { Button } from "@/components/ui/button";
++import {
++  AlertDialog,
++  AlertDialogAction,
++  AlertDialogCancel,
++  AlertDialogContent,
++  AlertDialogDescription,
++  AlertDialogFooter,
++  AlertDialogHeader,
++  AlertDialogTitle,
++} from "@/components/ui/alert-dialog";
++import { toast } from "sonner";
++
++interface DeleteCategoryButtonProps {
++  categoryId: string;
++  categoryName: string;
++}
++
++export function DeleteCategoryButton({ categoryId, categoryName }: DeleteCategoryButtonProps) {
++  const t = useTranslations("categories");
++  const tCommon = useTranslations("common");
++  const [open, setOpen] = useState(false);
++  const [loading, setLoading] = useState(false);
++
++  const handleDelete = async () => {
++    setLoading(true);
++    try {
++      const res = await fetch(`/api/admin/categories/${categoryId}`, {
++        method: "DELETE",
++      });
++
++      if (!res.ok) {
++        const body = await res.json().catch(() => null);
++        if (body?.error === "has_children") throw new Error(t("deleteHasChildren"));
++        if (body?.error === "has_prompts") throw new Error(t("deleteHasPrompts"));
++        throw new Error(t("deleteFailed"));
++      }
++
++      toast.success(t("deleted"));
++      // ponytail: router.refresh() left stale unstable_cache data on this page; hard reload guarantees fresh data.
++      window.location.reload();
++    } catch (err) {
++      toast.error(err instanceof Error ? err.message : t("deleteFailed"));
++    } finally {
++      setLoading(false);
++      setOpen(false);
++    }
++  };
++
++  return (
++    <>
++      <Button
++        variant="ghost"
++        size="icon"
++        className="h-7 w-7 text-muted-foreground hover:text-destructive"
++        onClick={() => setOpen(true)}
++        title={t("delete")}
++      >
++        <Trash2 className="h-3.5 w-3.5" />
++      </Button>
++
++      <AlertDialog open={open} onOpenChange={setOpen}>
++        <AlertDialogContent>
++          <AlertDialogHeader>
++            <AlertDialogTitle>{t("deleteConfirmTitle")}</AlertDialogTitle>
++            <AlertDialogDescription>
++              {t("deleteConfirmDescription", { name: categoryName })}
++            </AlertDialogDescription>
++          </AlertDialogHeader>
++          <AlertDialogFooter>
++            <AlertDialogCancel disabled={loading}>{tCommon("cancel")}</AlertDialogCancel>
++            <AlertDialogAction
++              onClick={handleDelete}
++              disabled={loading}
++              className="bg-destructive text-white hover:bg-destructive/90"
++            >
++              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("delete")}
++            </AlertDialogAction>
++          </AlertDialogFooter>
++        </AlertDialogContent>
++      </AlertDialog>
++    </>
++  );
++}

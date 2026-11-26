@@ -23,7 +23,7 @@ services:
 #      start_period: 10s
 
   app:
-    image: ghcr.io/f/prompts.chat:latest
+    image: minsky:local
     container_name: minsky
     # By default, uses the pre-built image above. To build locally instead,
     # run: docker compose up -d --build
@@ -54,8 +54,8 @@ services:
       PCHAT_COLOR: "#704ee1"
 #      PCHAT_AUTH_PROVIDERS: "google,oidc"
       PCHAT_AUTH_PROVIDERS: "oidc"
-      PCHAT_LOCALES: "pt-BR"
-      PCHAT_DEFAULT_LOCALE: "pt-BR"
+      PCHAT_LOCALES: "pt,en"
+      PCHAT_DEFAULT_LOCALE: "pt"
       PCHAT_LOGO: /minsky-logo.svg
       PCHAT_LOGO_DARK: /minsky-logo-dark.svg
       PCHAT_ICON: /minsky-icon.svg
@@ -67,8 +67,8 @@ services:
       PCHAT_FEATURE_CATEGORIES: true
       PCHAT_FEATURE_TAGS: true
       PCHAT_FEATURE_COMMENTS: true
-      PCHAT_APP_STORE_URL: "#"
-      PCHAT_CHROME_EXTENSION_URL: "#"
+      PCHAT_APP_STORE_URL: "https://chromewebstore.google.com/detail/minsky/biipjcdjhoogkihihldkhflncnjocnhp"
+      PCHAT_CHROME_EXTENSION_URL: "https://chromewebstore.google.com/detail/minsky/biipjcdjhoogkihihldkhflncnjocnhp"
 #      PCHAT_FEATURE_AI_SEARCH: true
 #      PCHAT_FEATURE_AI_GENERATION: true
 #      PCHAT_FEATURE_MCP: true
@@ -92,6 +92,8 @@ services:
       AUTH_OIDC_JWKS_URL: "${AUTH_OIDC_JWKS_URL:-}"
       AUTH_OIDC_TOKEN_AUTH_METHOD: "${AUTH_OIDC_TOKEN_AUTH_METHOD:-client_secret_basic}"
       AUTH_OIDC_ENABLE_PKCE: "${AUTH_OIDC_ENABLE_PKCE:-true}"
+      GOOGLE_ANALYTICS_ID: "G-ETR3R1R3JC"
+      GOOGLE_SITE_VERIFICATION: "QAg_UGxl8DQ53tWAujkDK4RgBLuOXWTeXb8wzxFSa3Y"
     networks:
         aws:
           ipv4_address: 172.21.1.6

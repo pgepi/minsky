@@ -29,6 +29,7 @@ dist
 # Docker
 compose.yml
 docker-compose*.yml
+docker-compose*.yaml
 
 # Development files
 .github

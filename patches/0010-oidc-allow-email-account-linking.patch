@@ -1,0 +1,14 @@
+diff --git a/src/lib/plugins/auth/oidc.ts b/src/lib/plugins/auth/oidc.ts
+index 49cc1654..0d8b708c 100644
+--- a/src/lib/plugins/auth/oidc.ts
++++ b/src/lib/plugins/auth/oidc.ts
+@@ -33,6 +33,9 @@ export const oidcPlugin: AuthPlugin = {
+             id: "oidc",
+             name,
+             type: "oidc",
++            // ponytail: single trusted internal SSO, IdP's `sub` isn't stable across logins;
++            // link by email instead of requiring a persistent providerAccountId match.
++            allowDangerousEmailAccountLinking: true,
+             ...(process.env.AUTH_OIDC_LOGO ? { style: { logo: process.env.AUTH_OIDC_LOGO } } : {}),
+             clientId,
+             ...(clientSecret ? { clientSecret } : {}),
