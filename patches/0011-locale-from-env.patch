@@ -1,0 +1,18 @@
+diff --git a/src/lib/i18n/config.ts b/src/lib/i18n/config.ts
+index 003b4702..2fdbdd10 100644
+--- a/src/lib/i18n/config.ts
++++ b/src/lib/i18n/config.ts
+@@ -2,8 +2,11 @@
+ export const LOCALE_COOKIE = "NEXT_LOCALE";
+ 
+ // Supported locales - keep in sync with prompts.config.ts
+-export const supportedLocales = ["en", "tr", "es", "zh", "ja", "ar", "pt", "fr", "it", "de", "nl", "ko", "ru", "he", "el", "fa", "az"];
+-export const defaultLocale = "en";
++// Minsky: PCHAT_LOCALES / PCHAT_DEFAULT_LOCALE (server-side) restrict detection and set the fallback
++export const supportedLocales: string[] = process.env.PCHAT_LOCALES
++  ? process.env.PCHAT_LOCALES.split(",").map((l) => l.trim()).filter(Boolean)
++  : ["en", "tr", "es", "zh", "ja", "ar", "pt", "fr", "it", "de", "nl", "ko", "ru", "he", "el", "fa", "az"];
++export const defaultLocale = process.env.PCHAT_DEFAULT_LOCALE || "en";
+ 
+ // RTL locales
+ export const rtlLocales = ["ar", "he", "fa"];

@@ -1,25 +1,26 @@
 diff --git a/src/app/api/prompts/[id]/route.ts b/src/app/api/prompts/[id]/route.ts
-index 940b1fae..b939c3f3 100644
+index 96f8ca52..ce3efbac 100644
 --- a/src/app/api/prompts/[id]/route.ts
 +++ b/src/app/api/prompts/[id]/route.ts
-@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
- import { z } from "zod";
- import { auth } from "@/lib/auth";
- import { db } from "@/lib/db";
-+import { authenticateApiKey } from "@/lib/api-key";
- import { generatePromptEmbedding, findAndSaveRelatedPrompts } from "@/lib/ai/embeddings";
- import { generatePromptSlug } from "@/lib/slug";
- import { checkPromptQuality } from "@/lib/ai/quality-check";
-@@ -37,6 +38,8 @@ export async function GET(
+@@ -6,6 +6,7 @@ import { isTrending } from "@/lib/trending";
+ import { botPairingsJson, getBotPairings } from "@/lib/bots/pairings";
+ import { getSessionOrAdminApiKeyUser } from "@/lib/admin-auth";
+ import { updatePrompt } from "@/lib/prompt-write";
++import { authenticateApiKey } from "@/lib/mcp/auth";
+ 
+ // Get single prompt
+ export async function GET(
+@@ -15,6 +16,9 @@ export async function GET(
    try {
      const { id } = await params;
      const session = await auth();
++    // Minsky: browser extension reads with PROMPTS_API_KEY instead of a session
 +    const apiKeyUser = session?.user ? null : await authenticateApiKey(request.headers.get("PROMPTS_API_KEY"));
 +    const viewerId = session?.user?.id ?? apiKeyUser?.id;
  
      const prompt = await db.prompt.findUnique({
        where: { id },
-@@ -78,7 +81,7 @@ export async function GET(
+@@ -56,7 +60,7 @@ export async function GET(
      }
  
      // Check if user can view private prompt
@@ -29,61 +30,40 @@ index 940b1fae..b939c3f3 100644
          { error: "forbidden", message: "This prompt is private" },
          { status: 403 }
 diff --git a/src/app/prompts.json/route.ts b/src/app/prompts.json/route.ts
-index 6fea5411..842ef49e 100644
+index ca99360c..218642e1 100644
 --- a/src/app/prompts.json/route.ts
 +++ b/src/app/prompts.json/route.ts
-@@ -1,5 +1,6 @@
- import { NextRequest, NextResponse } from "next/server";
- import { db } from "@/lib/db";
-+import { authenticateApiKey } from "@/lib/api-key";
+@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
+ import { NON_BOT_PROMPTS } from "@/lib/prompt-list";
+ import { isTrending } from "@/lib/trending";
  import crypto from "crypto";
++import { authenticateApiKey } from "@/lib/mcp/auth";
  
  function getUserIdentifier(user: {
-@@ -24,6 +25,8 @@ function generateETag(count: number, latestUpdatedAt: Date | null): string {
- 
- export async function GET(request: NextRequest) {
-   try {
-+    const authenticatedUser = await authenticateApiKey(request.headers.get("PROMPTS_API_KEY"));
-+
-     const searchParams = request.nextUrl.searchParams;
-     const fullContent = searchParams.get("full_content") === "true";
-     const pageParam = searchParams.get("page");
-@@ -37,11 +40,18 @@ export async function GET(request: NextRequest) {
+   username: string;
+@@ -39,12 +40,20 @@ export async function GET(request: NextRequest) {
        Math.max(1, parseInt(limitParam ?? String(DEFAULT_LIMIT), 10) || DEFAULT_LIMIT)
      );
  
--    const whereClause = {
++    // Minsky: with a valid PROMPTS_API_KEY, include the key owner's private prompts
++    const authenticatedUser = await authenticateApiKey(request.headers.get("PROMPTS_API_KEY"));
+     const whereClause = {
 -      isPrivate: false,
--      isUnlisted: false,
--      deletedAt: null,
--    };
-+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-+    const whereClause: any = authenticatedUser
-+      ? {
-+          isUnlisted: false,
-+          deletedAt: null,
-+          OR: [{ isPrivate: false }, { isPrivate: true, authorId: authenticatedUser.id }],
-+        }
-+      : {
-+          isPrivate: false,
-+          isUnlisted: false,
-+          deletedAt: null,
-+        };
- 
-     // Fetch total count and latest updatedAt for ETag generation
-     const [totalCount, latestPrompt] = await Promise.all([
-@@ -53,17 +63,22 @@ export async function GET(request: NextRequest) {
-       }),
-     ]);
- 
--    // Generate and check ETag for conditional requests
-+    // Authenticated responses may include private prompts - never let a shared
-+    // cache (CDN, proxy) store or reuse them across users.
+       isUnlisted: false,
+       deletedAt: null,
+       ...NON_BOT_PROMPTS,
++      ...(authenticatedUser
++        ? { OR: [{ isPrivate: false }, { isPrivate: true, authorId: authenticatedUser.id }] }
++        : { isPrivate: false }),
+     };
++    // Responses that may include private prompts must never be shared-cached
 +    const cacheControl = authenticatedUser
 +      ? "private, no-store"
 +      : "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400";
-+
-+    // Generate and check ETag for conditional requests (public responses only)
+ 
+     // Fetch total count and latest updatedAt for ETag generation
+     const [totalCount, latestPrompt] = await Promise.all([
+@@ -60,13 +69,12 @@ export async function GET(request: NextRequest) {
      const etag = generateETag(totalCount, latestPrompt?.updatedAt ?? null);
      const ifNoneMatch = request.headers.get("If-None-Match");
  
@@ -99,7 +79,7 @@ index 6fea5411..842ef49e 100644
          },
        });
      }
-@@ -225,9 +240,8 @@ export async function GET(request: NextRequest) {
+@@ -231,9 +239,8 @@ export async function GET(request: NextRequest) {
  
      return NextResponse.json(responseBody, {
        headers: {
@@ -111,54 +91,3 @@ index 6fea5411..842ef49e 100644
        },
      });
    } catch (error) {
-diff --git a/src/lib/api-key.ts b/src/lib/api-key.ts
-index 956c29b0..f7394f9d 100644
---- a/src/lib/api-key.ts
-+++ b/src/lib/api-key.ts
-@@ -1,4 +1,5 @@
- import { randomBytes } from "crypto";
-+import { db } from "@/lib/db";
- 
- const API_KEY_PREFIX = "pchat_";
- const API_KEY_LENGTH = 32;
-@@ -22,3 +23,40 @@ export function isValidApiKeyFormat(apiKey: string): boolean {
-   // Should be 64 hex characters (32 bytes)
-   return /^[a-f0-9]{64}$/.test(randomPart);
- }
-+
-+export interface ApiKeyUser {
-+  id: string;
-+  username: string;
-+  mcpPromptsPublicByDefault: boolean;
-+}
-+
-+// In-memory auth cache for warm function instances (5-min TTL)
-+const authCache = new Map<string, { user: ApiKeyUser | null; expiry: number }>();
-+const AUTH_CACHE_TTL = 5 * 60 * 1000;
-+
-+/**
-+ * Look up the user that owns an API key (used by the MCP endpoint and any
-+ * other route that accepts PROMPTS_API_KEY as an alternative to a session).
-+ */
-+export async function authenticateApiKey(apiKey: string | null): Promise<ApiKeyUser | null> {
-+  if (!apiKey || !isValidApiKeyFormat(apiKey)) {
-+    return null;
-+  }
-+
-+  const cached = authCache.get(apiKey);
-+  if (cached && Date.now() < cached.expiry) {
-+    return cached.user;
-+  }
-+
-+  const user = await db.user.findUnique({
-+    where: { apiKey },
-+    select: {
-+      id: true,
-+      username: true,
-+      mcpPromptsPublicByDefault: true,
-+    },
-+  });
-+
-+  authCache.set(apiKey, { user, expiry: Date.now() + AUTH_CACHE_TTL });
-+  return user;
-+}

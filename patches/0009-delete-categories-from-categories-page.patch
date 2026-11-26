@@ -1,8 +1,8 @@
 diff --git a/messages/en.json b/messages/en.json
-index ee7d5808..cf239340 100644
+index a0572ced..b668c51b 100644
 --- a/messages/en.json
 +++ b/messages/en.json
-@@ -443,6 +443,12 @@
+@@ -532,6 +532,12 @@
      "create": "Create Category",
      "edit": "Edit Category",
      "delete": "Delete Category",
@@ -16,10 +16,10 @@ index ee7d5808..cf239340 100644
      "parent": "Parent Category",
      "noCategories": "No categories found",
 diff --git a/messages/pt.json b/messages/pt.json
-index 639c217f..6b40db49 100644
+index 530f5ba4..9c9e42ea 100644
 --- a/messages/pt.json
 +++ b/messages/pt.json
-@@ -443,6 +443,12 @@
+@@ -532,6 +532,12 @@
      "create": "Criar Categoria",
      "edit": "Editar Categoria",
      "delete": "Excluir Categoria",
@@ -55,19 +55,19 @@ index a13fbd46..e8d95016 100644
      await db.category.delete({
        where: { id },
      });
-diff --git a/src/app/categories/page.tsx b/src/app/categories/page.tsx
-index 9fe9c4eb..59287d83 100644
---- a/src/app/categories/page.tsx
-+++ b/src/app/categories/page.tsx
-@@ -5,6 +5,7 @@ import { FolderOpen, ChevronRight } from "lucide-react";
- import { auth } from "@/lib/auth";
- import { db } from "@/lib/db";
+diff --git a/src/app/categories/(index)/page.tsx b/src/app/categories/(index)/page.tsx
+index f3a10fe4..fba7b3ec 100644
+--- a/src/app/categories/(index)/page.tsx
++++ b/src/app/categories/(index)/page.tsx
+@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
+ import { NON_BOT_PROMPTS } from "@/lib/prompt-list";
  import { SubscribeButton } from "@/components/categories/subscribe-button";
+ import { buildPageMetadata } from "@/lib/seo";
 +import { DeleteCategoryButton } from "@/components/categories/delete-category-button";
  
  // Visible prompt filter
  const visiblePromptFilter = {
-@@ -71,6 +72,7 @@ export default async function CategoriesPage() {
+@@ -85,6 +86,7 @@ export default async function CategoriesPage() {
      : [];
  
    const subscribedIds = new Set(subscriptions.map((s) => s.categoryId));
@@ -75,7 +75,7 @@ index 9fe9c4eb..59287d83 100644
  
    return (
      <div className="container py-6">
-@@ -113,6 +115,9 @@ export default async function CategoriesPage() {
+@@ -127,6 +129,9 @@ export default async function CategoriesPage() {
                      <span className="text-xs text-muted-foreground">
                        {category.promptCount} {t("prompts")}
                      </span>
@@ -85,7 +85,7 @@ index 9fe9c4eb..59287d83 100644
                    </div>
                    {category.description && (
                      <p className="text-sm text-muted-foreground mt-0.5">
-@@ -151,6 +156,9 @@ export default async function CategoriesPage() {
+@@ -165,6 +170,9 @@ export default async function CategoriesPage() {
                          <span className="text-xs text-muted-foreground">
                            {child.promptCount}
                          </span>

@@ -1,8 +1,8 @@
 diff --git a/src/components/layout/header.tsx b/src/components/layout/header.tsx
-index 3f3aa0ca..97b022dd 100644
+index c40157c0..dc96748b 100644
 --- a/src/components/layout/header.tsx
 +++ b/src/components/layout/header.tsx
-@@ -157,17 +157,17 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+@@ -184,17 +184,17 @@ export function Header({ authProvider = "credentials", allowRegistration = true
              <div className="flex flex-col h-full">
                {/* Header */}
                <div className="flex items-center gap-3 p-6 border-b">
@@ -23,7 +23,7 @@ index 3f3aa0ca..97b022dd 100644
                        alt={branding.name}
                        width={32}
                        height={32}
-@@ -295,17 +295,17 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+@@ -343,17 +343,17 @@ export function Header({ authProvider = "credentials", allowRegistration = true
            <ContextMenu>
              <ContextMenuTrigger asChild>
                <Link href="/" className="flex gap-2">
@@ -44,7 +44,7 @@ index 3f3aa0ca..97b022dd 100644
                        alt={branding.name}
                        width={20}
                        height={20}
-@@ -329,17 +329,17 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+@@ -377,17 +377,17 @@ export function Header({ authProvider = "credentials", allowRegistration = true
            </ContextMenu>
          ) : (
            <Link href="/" className="flex gap-2">
@@ -65,7 +65,7 @@ index 3f3aa0ca..97b022dd 100644
                    alt={branding.name}
                    width={20}
                    height={20}
-@@ -510,12 +510,14 @@ export function Header({ authProvider = "credentials", allowRegistration = true
+@@ -522,12 +522,14 @@ export function Header({ authProvider = "credentials", allowRegistration = true
            )}
  
            {/* Developers link */}
@@ -84,8 +84,8 @@ index 3f3aa0ca..97b022dd 100644
 +            </Button>
 +          )}
  
-           {/* Create prompt button */}
-           {user && (
+           {user && <CreateMenu />}
+ 
 diff --git a/src/components/providers/branding-provider.tsx b/src/components/providers/branding-provider.tsx
 index 6eeebead..0834c804 100644
 --- a/src/components/providers/branding-provider.tsx
@@ -100,7 +100,7 @@ index 6eeebead..0834c804 100644
    appStoreUrl?: string;
    chromeExtensionUrl?: string;
 diff --git a/src/lib/config/index.ts b/src/lib/config/index.ts
-index 3599e874..944cb67f 100644
+index 77a012b3..4ceceeaf 100644
 --- a/src/lib/config/index.ts
 +++ b/src/lib/config/index.ts
 @@ -2,6 +2,9 @@ export interface BrandingConfig {
@@ -113,7 +113,7 @@ index 3599e874..944cb67f 100644
    favicon: string;
    description: string;
    appStoreUrl?: string;
-@@ -90,7 +93,8 @@ let cachedConfig: PromptsConfig | null = null;
+@@ -109,7 +112,8 @@ let cachedConfig: PromptsConfig | null = null;
   * All env vars are prefixed with PCHAT_ to avoid conflicts.
   * 
   * Supported env vars:
@@ -123,7 +123,7 @@ index 3599e874..944cb67f 100644
   *   PCHAT_THEME_RADIUS (none|sm|md|lg), PCHAT_THEME_VARIANT (default|flat|brutal), PCHAT_THEME_DENSITY
   *   PCHAT_AUTH_PROVIDERS (comma-separated), PCHAT_ALLOW_REGISTRATION (true|false)
   *   PCHAT_LOCALES (comma-separated), PCHAT_DEFAULT_LOCALE
-@@ -118,9 +122,11 @@ function applyEnvOverrides(config: PromptsConfig): PromptsConfig {
+@@ -137,9 +141,11 @@ function applyEnvOverrides(config: PromptsConfig): PromptsConfig {
        description: env.PCHAT_DESCRIPTION || config.branding.description,
        logo: env.PCHAT_LOGO || config.branding.logo,
        logoDark: env.PCHAT_LOGO_DARK || env.PCHAT_LOGO || config.branding.logoDark,

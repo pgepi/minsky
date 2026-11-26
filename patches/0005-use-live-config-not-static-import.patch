@@ -1,9 +1,9 @@
 diff --git a/src/app/[username]/page.tsx b/src/app/[username]/page.tsx
-index 03231551..235243c7 100644
+index 838024d1..fc7157c8 100644
 --- a/src/app/[username]/page.tsx
 +++ b/src/app/[username]/page.tsx
-@@ -7,7 +7,7 @@ import { getPromptUrl } from "@/lib/urls";
- import { Calendar, ArrowBigUp, FileText, Settings, GitPullRequest, Clock, Check, X, Pin, BadgeCheck, Users, ShieldCheck, Heart, ImageIcon } from "lucide-react";
+@@ -11,7 +11,7 @@ import { countTeamsByAuthor, listTeams, teamExcerpt } from "@/lib/bots/teams";
+ import { TeamCard } from "@/components/bots/teams/team-card";
  import { auth } from "@/lib/auth";
  import { db } from "@/lib/db";
 -import config from "@/../prompts.config";
@@ -11,46 +11,28 @@ index 03231551..235243c7 100644
  import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
  import { Badge } from "@/components/ui/badge";
  import { Button } from "@/components/ui/button";
-@@ -55,6 +55,7 @@ export async function generateMetadata({ params }: UserProfilePageProps): Promis
- export default async function UserProfilePage({ params, searchParams }: UserProfilePageProps) {
-   const { username: rawUsername } = await params;
-   const { page: pageParam, tab, date: dateFilter } = await searchParams;
-+  const config = await getConfig();
-   const session = await auth();
-   const t = await getTranslations("user");
-   const tChanges = await getTranslations("changeRequests");
-@@ -490,7 +491,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
-           </div>
-           {/* Actions - desktop only */}
-           <div className="hidden md:flex items-center gap-2 shrink-0">
--            {config.features.mcp !== false && <McpServerPopup initialUsers={[user.username]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-+            {config.features.mcp !== false && !config.homepage?.useCloneBranding && <McpServerPopup initialUsers={[user.username]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-             {isOwner && (
-               <Button variant="outline" size="sm" asChild>
-                 <Link href="/settings">
-@@ -504,7 +505,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
+@@ -99,6 +99,7 @@ export async function generateMetadata({ params, searchParams }: UserProfilePage
+ }
  
-         {/* Actions - mobile only */}
-         <div className="md:hidden flex gap-2">
--          {config.features.mcp !== false && <McpServerPopup initialUsers={[user.username]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-+          {config.features.mcp !== false && !config.homepage?.useCloneBranding && <McpServerPopup initialUsers={[user.username]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-           {isOwner && (
-             <Button variant="outline" size="sm" asChild className="flex-1">
-               <Link href="/settings">
+ export default async function UserProfilePage({ params, searchParams }: UserProfilePageProps) {
++  const config = await getConfig();
+   const { username: rawUsername } = await params;
+   const { page: pageParam, botsPage: botsPageParam, teamsPage: teamsPageParam, tab, date: dateFilter } = await searchParams;
+   const session = await auth();
 diff --git a/src/app/about/page.tsx b/src/app/about/page.tsx
-index c536ca6f..8b4463fa 100644
+index af63422d..028bae0c 100644
 --- a/src/app/about/page.tsx
 +++ b/src/app/about/page.tsx
-@@ -6,7 +6,7 @@ import Link from "next/link";
- import { ExternalLink, Heart } from "lucide-react";
+@@ -7,7 +7,7 @@ import { ExternalLink, Heart } from "lucide-react";
  import { db } from "@/lib/db";
  import { ContributorAvatar } from "./contributor-avatar";
+ import { GrokLogo } from "@/components/bots/bot-platform-icon";
 -import config from "@/../prompts.config";
 +import { getConfig } from "@/lib/config";
+ import { buildPageMetadata } from "@/lib/seo";
  
  // Revalidate the page once per day (86400 seconds)
- export const revalidate = 86400;
-@@ -294,6 +294,7 @@ function BrandIcon({ name }: { name: string }) {
+@@ -306,6 +306,7 @@ function BrandIcon({ name }: { name: string }) {
  }
  
  export default async function AboutPage() {
@@ -58,110 +40,115 @@ index c536ca6f..8b4463fa 100644
    // Hide about page when clone branding is enabled
    if (config.homepage?.useCloneBranding) {
      notFound();
+diff --git a/src/app/bots/page.tsx b/src/app/bots/page.tsx
+index 77a68082..00007e9d 100644
+--- a/src/app/bots/page.tsx
++++ b/src/app/bots/page.tsx
+@@ -15,7 +15,7 @@ import { injectWidgets, isWidget } from "@/lib/plugins/widgets";
+ import { buildPageMetadata } from "@/lib/seo";
+ import { isAIGenerationEnabled } from "@/lib/ai/generation";
+ import { getBotUrl } from "@/lib/urls";
+-import config from "@/../prompts.config";
++import { getConfig } from "@/lib/config";
+ 
+ const PER_PAGE = 24;
+ 
+@@ -58,6 +58,7 @@ function pageHref(params: BotsSearchParams, page: number) {
+ }
+ 
+ export default async function BotsPage({ searchParams }: BotsPageProps) {
++  const config = await getConfig();
+   const t = await getTranslations("bots");
+   const tSeo = await getTranslations("seo.bots");
+   const params = await searchParams;
+diff --git a/src/app/bots/teams/page.tsx b/src/app/bots/teams/page.tsx
+index 06cf6267..5329077b 100644
+--- a/src/app/bots/teams/page.tsx
++++ b/src/app/bots/teams/page.tsx
+@@ -17,7 +17,7 @@ import { injectWidgets, isWidget } from "@/lib/plugins/widgets";
+ import { buildPageMetadata } from "@/lib/seo";
+ import { isAIGenerationEnabled } from "@/lib/ai/generation";
+ import { getBotTeamUrl } from "@/lib/urls";
+-import config from "@/../prompts.config";
++import { getConfig } from "@/lib/config";
+ 
+ const PER_PAGE = 24;
+ 
+@@ -58,6 +58,7 @@ function pageHref(params: TeamsSearchParams, page: number) {
+ }
+ 
+ export default async function BotTeamsPage({ searchParams }: BotTeamsPageProps) {
++  const config = await getConfig();
+   const params = await searchParams;
+   const t = await getTranslations("bots.teams");
+   const tBots = await getTranslations("bots");
 diff --git a/src/app/categories/[slug]/page.tsx b/src/app/categories/[slug]/page.tsx
-index d344b14e..724a6a33 100644
+index dcf15c78..593ee231 100644
 --- a/src/app/categories/[slug]/page.tsx
 +++ b/src/app/categories/[slug]/page.tsx
-@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
- import { ArrowLeft } from "lucide-react";
- import { auth } from "@/lib/auth";
+@@ -7,7 +7,7 @@ import { auth } from "@/lib/auth";
  import { db } from "@/lib/db";
+ import { countBots } from "@/lib/bots";
+ import { NON_BOT_PROMPTS } from "@/lib/prompt-list";
 -import config from "@/../prompts.config";
 +import { getConfig } from "@/lib/config";
  import { Button } from "@/components/ui/button";
  import { PromptList } from "@/components/prompts/prompt-list";
  import { SubscribeButton } from "@/components/categories/subscribe-button";
-@@ -41,6 +41,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
-   const { page, sort, q } = await searchParams;
-   const currentPage = Math.max(1, parseInt(page || "1", 10) || 1);
-   const sortOption = sort || "newest";
+@@ -69,6 +69,7 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
+ }
+ 
+ export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
 +  const config = await getConfig();
-   const session = await auth();
-   const t = await getTranslations();
- 
-@@ -183,14 +184,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
-           </div>
-           <div className="hidden md:flex items-center gap-2">
-             <CategoryFilters categorySlug={slug} />
--            {config.features.mcp !== false && <McpServerPopup initialCategories={[slug]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-+            {config.features.mcp !== false && !config.homepage?.useCloneBranding && <McpServerPopup initialCategories={[slug]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-           </div>
-         </div>
- 
-         {/* Mobile filters */}
-         <div className="flex md:hidden items-center gap-2 mt-4">
-           <CategoryFilters categorySlug={slug} />
--          {config.features.mcp !== false && <McpServerPopup initialCategories={[slug]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-+          {config.features.mcp !== false && !config.homepage?.useCloneBranding && <McpServerPopup initialCategories={[slug]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-         </div>
-       </div>
- 
+   const { slug } = await params;
+   const { page, sort, q } = await searchParams;
+   const currentPage = parsePageParam(page);
 diff --git a/src/app/docs/api/page.tsx b/src/app/docs/api/page.tsx
-index daa31988..c3ec5951 100644
+index 4ba59b9c..32bf84e0 100644
 --- a/src/app/docs/api/page.tsx
 +++ b/src/app/docs/api/page.tsx
-@@ -11,7 +11,7 @@ import {
+@@ -15,7 +15,6 @@ import {
    TableRow,
  } from "@/components/ui/table";
  import { McpConfigTabs } from "@/components/mcp/mcp-config-tabs";
 -import config from "@/../prompts.config";
-+import { getConfig } from "@/lib/config";
+ import { getConfig } from "@/lib/config";
  
- export const metadata = {
-   title: "API Documentation - prompts.chat",
-@@ -19,6 +19,7 @@ export const metadata = {
- };
+ export async function generateMetadata(): Promise<Metadata> {
+@@ -28,6 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
+ }
  
  export default async function ApiDocsPage() {
 +  const config = await getConfig();
+   const t = await getTranslations("apiDocs");
+   const code = (chunks: ReactNode) => <code className="text-xs">{chunks}</code>;
    const headersList = await headers();
-   const host = headersList.get("host") || "prompts.chat";
-   const protocol = host.includes("localhost") ? "http" : "https";
-@@ -27,14 +28,14 @@ export default async function ApiDocsPage() {
-     <div className="container max-w-4xl py-10">
-       <h1 className="text-2xl font-bold mb-2">API Documentation</h1>
-       <p className="text-muted-foreground mb-8">
--        {config.features.mcp !== false 
-+        {config.features.mcp !== false && !config.homepage?.useCloneBranding
-           ? "prompts.chat provides an MCP-first API for searching and discovering AI prompts programmatically. Use the MCP endpoint directly with any MCP-compatible client, or make standard HTTP requests."
-           : "prompts.chat provides an API for searching and discovering AI prompts programmatically."
-         }
-       </p>
- 
-       <div className="prose prose-neutral dark:prose-invert max-w-none space-y-10">
--        {config.features.mcp !== false && (
-+        {config.features.mcp !== false && !config.homepage?.useCloneBranding && (
-           <>
-             {/* MCP Overview */}
-             <section className="space-y-4">
-diff --git a/src/app/prompts/page.tsx b/src/app/prompts/page.tsx
-index 747a565d..9d06733a 100644
---- a/src/app/prompts/page.tsx
-+++ b/src/app/prompts/page.tsx
-@@ -14,7 +14,7 @@ import { McpServerPopup } from "@/components/mcp/mcp-server-popup";
- import { db } from "@/lib/db";
- import { isAISearchEnabled, semanticSearch } from "@/lib/ai/embeddings";
- import { isAIGenerationEnabled } from "@/lib/ai/generation";
+diff --git a/src/app/prompts/(list)/page.tsx b/src/app/prompts/(list)/page.tsx
+index dd0ece3c..3bbdfeaf 100644
+--- a/src/app/prompts/(list)/page.tsx
++++ b/src/app/prompts/(list)/page.tsx
+@@ -17,7 +17,7 @@ import { isAIGenerationEnabled } from "@/lib/ai/generation";
+ import { buildPageMetadata } from "@/lib/seo";
+ import { promptListTypeWhere } from "@/lib/prompt-list";
+ import { trendingWhere } from "@/lib/trending";
 -import config from "@/../prompts.config";
 +import { getConfig } from "@/lib/config";
  
  export const revalidate = 60;
  
-@@ -177,7 +177,8 @@ export default async function PromptsPage({ searchParams }: PromptsPageProps) {
+@@ -220,6 +220,7 @@ export async function generateMetadata({ searchParams }: PromptsPageProps): Prom
+ }
+ 
+ export default async function PromptsPage({ searchParams }: PromptsPageProps) {
++  const config = await getConfig();
    const t = await getTranslations("prompts");
    const tSearch = await getTranslations("search");
    const params = await searchParams;
--  
-+  const config = await getConfig();
-+
-   const perPage = 24;
-   const aiSearchAvailable = await isAISearchEnabled();
-   const aiGenerationAvailable = await isAIGenerationEnabled();
 diff --git a/src/app/settings/page.tsx b/src/app/settings/page.tsx
-index e9fff5cb..e4bc5383 100644
+index 2b7eb593..71066a38 100644
 --- a/src/app/settings/page.tsx
 +++ b/src/app/settings/page.tsx
-@@ -2,12 +2,13 @@ import { redirect } from "next/navigation";
+@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
  import { getTranslations } from "next-intl/server";
  import { auth } from "@/lib/auth";
  import { db } from "@/lib/db";
@@ -170,47 +157,61 @@ index e9fff5cb..e4bc5383 100644
  import { ProfileForm } from "@/components/settings/profile-form";
  import { ApiKeySettings } from "@/components/settings/api-key-settings";
  import type { CustomLink } from "@/components/user/profile-links";
+@@ -15,6 +15,7 @@ export const metadata: Metadata = {
+ };
  
  export default async function SettingsPage() {
 +  const config = await getConfig();
    const session = await auth();
    const t = await getTranslations("settings");
  
+diff --git a/src/app/skills/page.tsx b/src/app/skills/page.tsx
+index 12dd8b37..c09a6e19 100644
+--- a/src/app/skills/page.tsx
++++ b/src/app/skills/page.tsx
+@@ -10,7 +10,7 @@ import { McpServerPopup } from "@/components/mcp/mcp-server-popup";
+ import { db } from "@/lib/db";
+ import { buildPageMetadata } from "@/lib/seo";
+ import { isAIGenerationEnabled } from "@/lib/ai/generation";
+-import config from "@/../prompts.config";
++import { getConfig } from "@/lib/config";
+ 
+ 
+ // Query for skills list (cached)
+@@ -124,6 +124,7 @@ export async function generateMetadata({ searchParams }: SkillsPageProps): Promi
+ }
+ 
+ export default async function SkillsPage({ searchParams }: SkillsPageProps) {
++  const config = await getConfig();
+   const t = await getTranslations("prompts");
+   const tSeo = await getTranslations("seo.skills");
+   const tSearch = await getTranslations("search");
 diff --git a/src/app/tags/[slug]/page.tsx b/src/app/tags/[slug]/page.tsx
-index bd5e6ef5..53bc9649 100644
+index 082cc003..e1a75292 100644
 --- a/src/app/tags/[slug]/page.tsx
 +++ b/src/app/tags/[slug]/page.tsx
-@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
- import { ArrowLeft, Tag } from "lucide-react";
- import { db } from "@/lib/db";
+@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
+ import { countBots } from "@/lib/bots";
+ import { NON_BOT_PROMPTS } from "@/lib/prompt-list";
  import { auth } from "@/lib/auth";
 -import config from "@/../prompts.config";
 +import { getConfig } from "@/lib/config";
  import { Button } from "@/components/ui/button";
  import { PromptCard } from "@/components/prompts/prompt-card";
  import { McpServerPopup } from "@/components/mcp/mcp-server-popup";
-@@ -32,6 +32,7 @@ export async function generateMetadata({ params }: TagPageProps) {
+@@ -56,6 +56,7 @@ export async function generateMetadata({ params, searchParams }: TagPageProps):
+ }
+ 
  export default async function TagPage({ params, searchParams }: TagPageProps) {
++  const config = await getConfig();
    const { slug } = await params;
    const { page: pageParam } = await searchParams;
-+  const config = await getConfig();
    const session = await auth();
-   const t = await getTranslations("tags");
-   const tPrompts = await getTranslations("prompts");
-@@ -131,7 +132,7 @@ export default async function TagPage({ params, searchParams }: TagPageProps) {
-               {total} {t("prompts")}
-             </span>
-           </div>
--          {config.features.mcp !== false && <McpServerPopup initialTags={[slug]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-+          {config.features.mcp !== false && !config.homepage?.useCloneBranding && <McpServerPopup initialTags={[slug]} showOfficialBranding={!config.homepage?.useCloneBranding} />}
-         </div>
-       </div>
- 
 diff --git a/src/components/prompts/prompt-filters.tsx b/src/components/prompts/prompt-filters.tsx
-index bebd4ea1..a1d51311 100644
+index f7d4dad3..ce3dba17 100644
 --- a/src/components/prompts/prompt-filters.tsx
 +++ b/src/components/prompts/prompt-filters.tsx
-@@ -19,7 +19,7 @@ import { X, Sparkles, Search, SlidersHorizontal, ExternalLink } from "lucide-rea
+@@ -19,7 +19,7 @@ import { X, Sparkles, Search, SlidersHorizontal, ExternalLink, Flame } from "luc
  import Link from "next/link";
  import Image from "next/image";
  import DeepWikiIcon from "@/../public/deepwiki.svg";
@@ -218,16 +219,16 @@ index bebd4ea1..a1d51311 100644
 +import { useBranding } from "@/components/providers/branding-provider";
  import { analyticsSearch } from "@/lib/analytics";
  
- interface PromptFiltersProps {
-@@ -49,6 +49,7 @@ interface PromptFiltersProps {
+ /** The first select of the sidebar: prompt type on /prompts, platform on /bots */
+@@ -65,6 +65,7 @@ interface PromptFiltersProps {
  const promptTypes = ["TEXT", "STRUCTURED", "IMAGE", "VIDEO", "AUDIO"];
  
- export function PromptFilters({ categories, tags, currentFilters, aiSearchEnabled }: PromptFiltersProps) {
+ export function PromptFilters({ categories, tags, currentFilters, aiSearchEnabled, showTrendingFilter = false, basePath = "/prompts", primaryFilter, searchPlaceholder, showSort = true }: PromptFiltersProps) {
 +  const branding = useBranding();
    const router = useRouter();
    const searchParams = useSearchParams();
    const t = useTranslations();
-@@ -360,7 +361,7 @@ export function PromptFilters({ categories, tags, currentFilters, aiSearchEnable
+@@ -406,7 +407,7 @@ export function PromptFilters({ categories, tags, currentFilters, aiSearchEnable
        {/* Footer links - desktop only */}
        <div className="hidden lg:block pt-2 space-y-2">
          <nav className="flex flex-col gap-1.5 text-xs text-muted-foreground">
@@ -236,23 +237,23 @@ index bebd4ea1..a1d51311 100644
              <>
                <Link 
                  href="https://deepwiki.com/f/prompts.chat" 
-@@ -394,21 +395,21 @@ export function PromptFilters({ categories, tags, currentFilters, aiSearchEnable
+@@ -440,21 +441,21 @@ export function PromptFilters({ categories, tags, currentFilters, aiSearchEnable
                <Link href="/about" prefetch={false} className="hover:text-foreground">
                  {t("footer.about")}
                </Link>
-+              <Link
-+                href="https://github.com/f/prompts.chat"
-+                target="_blank"
-+                rel="noopener noreferrer"
-+                prefetch={false}
-+                className="hover:text-foreground flex items-center gap-1.5"
-+              >
-+                <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-+                  <path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd" />
-+                </svg>
-+                GitHub
-+                <ExternalLink className="h-2.5 w-2.5 ml-auto opacity-50" />
-+              </Link>
++            <Link 
++              href="https://github.com/f/prompts.chat" 
++              target="_blank" 
++              rel="noopener noreferrer"
++              prefetch={false}
++              className="hover:text-foreground flex items-center gap-1.5"
++            >
++              <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
++                <path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd" />
++              </svg>
++              GitHub
++              <ExternalLink className="h-2.5 w-2.5 ml-auto opacity-50" />
++            </Link>
              </>
            )}
 -          <Link 
@@ -271,67 +272,35 @@ index bebd4ea1..a1d51311 100644
          </nav>
        </div>
        </div>
-diff --git a/src/pages/api/mcp.ts b/src/pages/api/mcp.ts
-index d8df700e..ed5fdeaa 100644
---- a/src/pages/api/mcp.ts
-+++ b/src/pages/api/mcp.ts
-@@ -9,9 +9,9 @@ import {
- } from "@modelcontextprotocol/sdk/types.js";
- import { z } from "zod";
- import { db } from "@/lib/db";
--import { isValidApiKeyFormat } from "@/lib/api-key";
-+import { authenticateApiKey, type ApiKeyUser as AuthenticatedUser } from "@/lib/api-key";
- import { parseSkillFiles, serializeSkillFiles, sanitizeFilename, DEFAULT_SKILL_FILE } from "@/lib/skill-files";
+diff --git a/src/lib/mcp/http.ts b/src/lib/mcp/http.ts
+index 0329a65b..c3527e53 100644
+--- a/src/lib/mcp/http.ts
++++ b/src/lib/mcp/http.ts
+@@ -1,5 +1,4 @@
+ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 -import appConfig from "@/../prompts.config";
-+import { getConfig } from "@/lib/config";
- import {
-   mcpGeneralLimiter,
-   mcpToolCallLimiter,
-@@ -19,39 +19,6 @@ import {
-   mcpAiToolLimiter,
- } from "@/lib/rate-limit";
- 
--interface AuthenticatedUser {
--  id: string;
--  username: string;
--  mcpPromptsPublicByDefault: boolean;
--}
--
--// In-memory auth cache for warm function instances (5-min TTL)
--const authCache = new Map<string, { user: AuthenticatedUser | null; expiry: number }>();
--const AUTH_CACHE_TTL = 5 * 60 * 1000;
--
--async function authenticateApiKey(apiKey: string | null): Promise<AuthenticatedUser | null> {
--  if (!apiKey || !isValidApiKeyFormat(apiKey)) {
--    return null;
--  }
--
--  const cached = authCache.get(apiKey);
--  if (cached && Date.now() < cached.expiry) {
--    return cached.user;
--  }
--
--  const user = await db.user.findUnique({
--    where: { apiKey },
--    select: {
--      id: true,
--      username: true,
--      mcpPromptsPublicByDefault: true,
--    },
--  });
--
--  authCache.set(apiKey, { user, expiry: Date.now() + AUTH_CACHE_TTL });
--  return user;
--}
--
- interface ExtractedVariable {
-   name: string;
-   defaultValue?: string;
-@@ -1385,6 +1352,7 @@ async function parseBody(req: NextApiRequest): Promise<unknown> {
- }
- 
- export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+ import { mcpAiToolLimiter, mcpGeneralLimiter, mcpToolCallLimiter, mcpWriteToolLimiter } from "@/lib/rate-limit";
+ import { getConfig } from "@/lib/config";
+ import { getBaseUrl } from "@/lib/seo";
+@@ -88,6 +87,7 @@ function checkRateLimits(rateLimitId: string, body: unknown): Response | null {
+  * resume, so GET is refused and DELETE (session end) is a no-op.
+  */
+ export async function handleMcpRequest(request: Request): Promise<Response> {
 +  const appConfig = await getConfig();
    if (!appConfig.features.mcp) {
-     return res.status(404).json({ error: "MCP is not enabled" });
+     return Response.json({ error: "MCP is not enabled" }, { status: 404 });
    }
+diff --git a/src/lib/seo.ts b/src/lib/seo.ts
+index 73631a60..6e34cb8e 100644
+--- a/src/lib/seo.ts
++++ b/src/lib/seo.ts
+@@ -1,7 +1,8 @@
+ import type { Metadata } from "next";
+ import config from "@/../prompts.config";
+ 
+-export const SITE_NAME = config.branding.name;
++// Minsky: PCHAT_NAME overrides the static prompts.config.ts name at runtime
++export const SITE_NAME = process.env.PCHAT_NAME || config.branding.name;
+ 
+ const DEFAULT_OG_IMAGE = {
+   url: "/og.png",

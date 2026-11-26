@@ -1,9 +1,41 @@
+diff --git a/messages/en.json b/messages/en.json
+index 248ddadf..a0572ced 100644
+--- a/messages/en.json
++++ b/messages/en.json
+@@ -323,6 +323,11 @@
+     "insert": "Insert",
+     "selectCategory": "Select a category",
+     "noCategory": "None",
++    "createCategory": "Create a new category",
++    "newCategoryPlaceholder": "New category name",
++    "createCategoryAction": "Create",
++    "newCategoryParentPlaceholder": "Parent category (optional)",
++    "newCategoryParentNone": "No parent (top-level)",
+     "mediaUrl": "Media URL",
+     "mediaUrlPlaceholder": "https://...",
+     "mediaImage": "Example Media Image",
+diff --git a/messages/pt.json b/messages/pt.json
+index 19bdeef6..530f5ba4 100644
+--- a/messages/pt.json
++++ b/messages/pt.json
+@@ -323,6 +323,11 @@
+     "insert": "Inserir",
+     "selectCategory": "Selecione uma categoria",
+     "noCategory": "Nenhuma",
++    "createCategory": "Criar nova categoria",
++    "newCategoryPlaceholder": "Nome da nova categoria",
++    "createCategoryAction": "Criar",
++    "newCategoryParentPlaceholder": "Categoria pai (opcional)",
++    "newCategoryParentNone": "Sem pai (categoria principal)",
+     "mediaUrl": "URL da Mídia",
+     "mediaUrlPlaceholder": "https://...",
+     "mediaImage": "Imagem de Mídia",
 diff --git a/src/app/api/categories/route.ts b/src/app/api/categories/route.ts
 new file mode 100644
-index 00000000..89af5540
+index 00000000..6d0c7c9e
 --- /dev/null
 +++ b/src/app/api/categories/route.ts
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,58 @@
 +import { NextRequest, NextResponse } from "next/server";
 +import { revalidateTag } from "next/cache";
 +import { auth } from "@/lib/auth";
@@ -26,6 +58,18 @@ index 00000000..89af5540
 +
 +    if (!name || typeof name !== "string" || !name.trim()) {
 +      return NextResponse.json({ error: "Name is required" }, { status: 400 });
++    }
++    if (name.trim().length > 100) {
++      return NextResponse.json({ error: "Name is too long" }, { status: 400 });
++    }
++    if (parentId !== undefined && parentId !== null) {
++      const parent = typeof parentId === "string"
++        ? await db.category.findUnique({ where: { id: parentId }, select: { parentId: true } })
++        : null;
++      // Only two levels exist in the UI: the parent must itself be top-level
++      if (!parent || parent.parentId) {
++        return NextResponse.json({ error: "Invalid parent category" }, { status: 400 });
++      }
 +    }
 +
 +    const base = slugify(name.trim());
@@ -50,43 +94,11 @@ index 00000000..89af5540
 +    return NextResponse.json({ error: "Failed to create category" }, { status: 500 });
 +  }
 +}
-diff --git a/messages/en.json b/messages/en.json
-index ee7d5808..fbcddfb1 100644
---- a/messages/en.json
-+++ b/messages/en.json
-@@ -298,6 +298,11 @@
-     "insert": "Insert",
-     "selectCategory": "Select a category",
-     "noCategory": "None",
-+    "createCategory": "Create a new category",
-+    "newCategoryPlaceholder": "New category name",
-+    "createCategoryAction": "Create",
-+    "newCategoryParentPlaceholder": "Parent category (optional)",
-+    "newCategoryParentNone": "No parent (top-level)",
-     "mediaUrl": "Media URL",
-     "mediaUrlPlaceholder": "https://...",
-     "mediaImage": "Example Media Image",
-diff --git a/messages/pt.json b/messages/pt.json
-index 639c217f..2ea853f4 100644
---- a/messages/pt.json
-+++ b/messages/pt.json
-@@ -298,6 +298,11 @@
-     "insert": "Inserir",
-     "selectCategory": "Selecione uma categoria",
-     "noCategory": "Nenhuma",
-+    "createCategory": "Criar nova categoria",
-+    "newCategoryPlaceholder": "Nome da nova categoria",
-+    "createCategoryAction": "Criar",
-+    "newCategoryParentPlaceholder": "Categoria pai (opcional)",
-+    "newCategoryParentNone": "Sem pai (categoria principal)",
-     "mediaUrl": "URL da Mídia",
-     "mediaUrlPlaceholder": "https://...",
-     "mediaImage": "Imagem de Mídia",
 diff --git a/src/components/prompts/prompt-form.tsx b/src/components/prompts/prompt-form.tsx
-index 7ab1957f..65778afe 100644
+index 24685926..fe2bc624 100644
 --- a/src/components/prompts/prompt-form.tsx
 +++ b/src/components/prompts/prompt-form.tsx
-@@ -429,6 +429,12 @@ export function PromptForm({ categories, tags, initialData, initialContributors
+@@ -421,6 +421,12 @@ export function PromptForm({ categories, tags, initialData, initialContributors
    const [usedAiButtons, setUsedAiButtons] = useState<Set<string>>(new Set());
    const builderRef = useRef<PromptBuilderHandle>(null);
    const [availableGenerators, setAvailableGenerators] = useState<string[]>([]);
@@ -99,7 +111,7 @@ index 7ab1957f..65778afe 100644
  
    // Get builder data on first render
    const [builderData] = useState(() => getBuilderData());
-@@ -672,6 +678,34 @@ export function PromptForm({ categories, tags, initialData, initialContributors
+@@ -660,6 +666,34 @@ export function PromptForm({ categories, tags, initialData, initialContributors
      }
    }
  
@@ -131,41 +143,15 @@ index 7ab1957f..65778afe 100644
 +    }
 +  };
 +
-   const toggleTag = (tagId: string) => {
-     const current = form.getValues("tagIds");
-     if (current.includes(tagId)) {
-@@ -784,8 +818,8 @@ export function PromptForm({ categories, tags, initialData, initialContributors
+   const handleAiGenerate = (field: string, label: string) => {
+     if (usedAiButtons.has(field) || !builderRef.current) return;
+     setUsedAiButtons(prev => new Set(prev).add(field));
+@@ -763,7 +797,76 @@ export function PromptForm({ categories, tags, initialData, initialContributors
                      {t("promptCategory")}
                      <AiGenerateButton field="category" label="Category" />
                    </FormLabel>
--                  <Select 
--                    onValueChange={(value) => field.onChange(value === "__none__" ? undefined : value)} 
-+                  <Select
-+                    onValueChange={(value) => field.onChange(value === "__none__" ? undefined : value)}
-                     value={field.value || "__none__"}
-                   >
-                     <FormControl>
-@@ -795,14 +829,14 @@ export function PromptForm({ categories, tags, initialData, initialContributors
-                     </FormControl>
-                     <SelectContent>
-                       <SelectItem value="__none__">{t("noCategory")}</SelectItem>
--                      {categories
-+                      {localCategories
-                         .filter((c) => c.id && !c.parentId)
-                         .map((parent) => (
-                           <div key={parent.id}>
-                             <SelectItem value={parent.id} className="font-medium">
-                               {parent.name}
-                             </SelectItem>
--                            {categories
-+                            {localCategories
-                               .filter((c) => c.parentId === parent.id)
-                               .map((child) => (
-                                 <SelectItem key={child.id} value={child.id} className="pl-6 text-muted-foreground">
-@@ -813,6 +847,75 @@ export function PromptForm({ categories, tags, initialData, initialContributors
-                         ))}
-                     </SelectContent>
-                   </Select>
+-                  <CategorySelect categories={categories} value={field.value} onChange={field.onChange} />
++                  <CategorySelect categories={localCategories} value={field.value} onChange={field.onChange} />
 +                  {!showNewCategory ? (
 +                    <button
 +                      type="button"

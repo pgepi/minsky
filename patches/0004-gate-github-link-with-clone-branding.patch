@@ -1,5 +1,5 @@
 diff --git a/src/components/layout/footer.tsx b/src/components/layout/footer.tsx
-index 1277ed24..c6535567 100644
+index 8074d54e..0e4dbd02 100644
 --- a/src/components/layout/footer.tsx
 +++ b/src/components/layout/footer.tsx
 @@ -33,14 +33,14 @@ export function Footer() {
